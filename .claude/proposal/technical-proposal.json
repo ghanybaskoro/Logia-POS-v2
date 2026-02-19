@@ -1,0 +1,232 @@
+{
+  "version": "1.0",
+  "generated_at": "2026-02-19T09:15:00Z",
+  "project": {
+    "name": "pos-restoran-umkm-logia",
+    "display_name": "POS Restoran UMKM Logia",
+    "app_type": "offline-first",
+    "complexity_tier": "complex",
+    "language": "id"
+  },
+  "classification": {
+    "app_type": "offline-first",
+    "app_type_rationale": "NFR requires fully offline operation. All core features must work without internet. Cloud sync is additive.",
+    "complexity_tier": "complex",
+    "complexity_rationale": "13 entity candidates, 17 screens across 4 interfaces, 3 roles with configurable permissions"
+  },
+  "statistics": {
+    "entities": {
+      "total": 18,
+      "standard": 17,
+      "singleton": 1,
+      "junction": 0,
+      "total_fields": 156,
+      "business_fields": 96,
+      "system_fields": 39,
+      "reference_fields": 21,
+      "relationships": 28
+    },
+    "api": {
+      "total_endpoints": 58,
+      "GET": 24,
+      "POST": 19,
+      "PATCH": 11,
+      "PUT": 1,
+      "DELETE": 3
+    },
+    "features": {
+      "total": 20,
+      "must_have": 12,
+      "should_have": 5,
+      "could_have": 1,
+      "wont_have": 2
+    },
+    "screens": 17,
+    "flows": 10,
+    "roles": 3,
+    "decisions_pending": 16
+  },
+  "decisions_requiring_approval": [
+    {
+      "id": "D-001",
+      "domain": "data_model",
+      "title": "OrderItem denormalized menuItemName",
+      "description": "OrderItem stores denormalized menu item name for receipt/history accuracy even if menu items change.",
+      "default": "A",
+      "options": ["A: Keep denormalized (recommended)", "B: Always join to MenuItem"]
+    },
+    {
+      "id": "D-002",
+      "domain": "data_model",
+      "title": "Transaction snapshots PPN rate",
+      "description": "Each transaction stores the PPN rate at time of payment (snapshot). Required by F-016 business rule.",
+      "default": "A",
+      "options": ["A: Snapshot per transaction (recommended, F-016 compliant)"]
+    },
+    {
+      "id": "D-003",
+      "domain": "data_model",
+      "title": "PaymentMethodConfig as separate entity",
+      "description": "Payment method configs modeled as separate entity supporting per-provider QR images.",
+      "default": "A",
+      "options": ["A: Separate entity (recommended)", "B: Embed as JSON in Settings"]
+    },
+    {
+      "id": "D-004",
+      "domain": "data_model",
+      "title": "Recipe decomposed into RecipeIngredient + RecipeStep",
+      "description": "Ingredients and steps as separate child entities enabling inventory linking.",
+      "default": "A",
+      "options": ["A: Separate entities (recommended)", "B: JSON arrays in Recipe"]
+    },
+    {
+      "id": "D-005",
+      "domain": "data_model",
+      "title": "Table status stored vs computed",
+      "description": "Table status stored with activeOrderId for offline-first performance.",
+      "default": "A",
+      "options": ["A: Stored (recommended for offline)", "B: Computed from orders"]
+    },
+    {
+      "id": "D-010",
+      "domain": "api_design",
+      "title": "Payment method stored as string vs enum",
+      "description": "Transaction.paymentMethod as free-form string for flexibility with new providers.",
+      "default": "A",
+      "options": ["A: Free-form string (recommended)", "B: Strict enum"]
+    },
+    {
+      "id": "D-011",
+      "domain": "architecture",
+      "title": "Offline receipt printing strategy",
+      "description": "Receipt template embedded in client, data from local DB, printed via Web Bluetooth/USB.",
+      "default": "A",
+      "options": ["A: Client-side template (recommended for offline)", "B: Server-side rendering"]
+    },
+    {
+      "id": "D-050",
+      "domain": "frontend",
+      "title": "Frontend framework: React 18",
+      "description": "Default stack choice. No override signals from constraints.",
+      "default": "React 18",
+      "options": ["React 18 (default)", "Vue 3", "Angular 17"]
+    },
+    {
+      "id": "D-051",
+      "domain": "frontend",
+      "title": "State management: Zustand (override)",
+      "description": "13 entities + real-time cross-interface state triggered override from Context to Zustand.",
+      "default": "Zustand",
+      "options": ["Zustand (override)", "React Context + useReducer", "Redux Toolkit"]
+    },
+    {
+      "id": "D-052",
+      "domain": "database",
+      "title": "Dual database: PostgreSQL + IndexedDB (Dexie)",
+      "description": "Offline-first with IndexedDB for all local ops. PostgreSQL for cloud sync/backup.",
+      "default": "PostgreSQL + IndexedDB",
+      "options": ["PostgreSQL + IndexedDB (override)", "SQLite + PostgreSQL", "Firebase/Supabase"]
+    },
+    {
+      "id": "D-053",
+      "domain": "auth",
+      "title": "Local-first JWT + bcrypt (offline auth)",
+      "description": "Auth works entirely offline. Credentials stored locally, tokens generated locally.",
+      "default": "Local-first JWT",
+      "options": ["Local-first JWT (override)", "Server-only JWT", "Session-based"]
+    },
+    {
+      "id": "D-054",
+      "domain": "deployment",
+      "title": "PWA with Workbox + vite-plugin-pwa",
+      "description": "Installable app on tablets without app store. Full offline via service worker.",
+      "default": "PWA",
+      "options": ["PWA (override)", "React Native", "Electron"]
+    },
+    {
+      "id": "D-060",
+      "domain": "architecture",
+      "title": "Nested layout routing with 4 interface layouts",
+      "description": "4 distinct layouts (Dashboard, POS, Kitchen, Admin) in single SPA via React Router nested routes.",
+      "default": "Nested layouts",
+      "options": ["Nested layouts (recommended)"]
+    },
+    {
+      "id": "D-061",
+      "domain": "security",
+      "title": "Client-side JWT with device-local signing secret",
+      "description": "JWT signing secret generated on first launch, stored in IndexedDB. Tokens device-bound.",
+      "default": "Device-local secret",
+      "options": ["Device-local secret (recommended for offline)"]
+    },
+    {
+      "id": "D-062",
+      "domain": "sync",
+      "title": "Last-write-wins sync with timestamp conflict resolution",
+      "description": "Simple sync for UMKM (1-2 devices). Rare conflicts flagged for manual resolution.",
+      "default": "Last-write-wins",
+      "options": ["Last-write-wins (recommended)", "CRDT-based (over-engineering)"]
+    },
+    {
+      "id": "D-063",
+      "domain": "navigation",
+      "title": "Close Shift as standalone page without navigation",
+      "description": "Enforces one-way session for cash reconciliation integrity per F-015.",
+      "default": "Standalone page",
+      "options": ["Standalone page (required by F-015)"]
+    }
+  ],
+  "coverage": [
+    { "feature_id": "F-001", "title": "Digital Order Management", "priority": "must", "status": "fully_covered", "entities": ["Order", "OrderItem"], "endpoints": ["EP-031", "EP-032", "EP-033", "EP-034", "EP-035", "EP-036"], "fields_mapped": 13, "fields_total": 13, "rules_mapped": 8, "rules_total": 8, "gaps": [] },
+    { "feature_id": "F-002", "title": "Kitchen Display System", "priority": "must", "status": "fully_covered", "entities": ["Order"], "endpoints": ["EP-035", "EP-037"], "fields_mapped": 8, "fields_total": 8, "rules_mapped": 9, "rules_total": 9, "gaps": [] },
+    { "feature_id": "F-003", "title": "Cashier & Payment Processing", "priority": "must", "status": "fully_covered", "entities": ["Transaction", "PaymentMethodConfig"], "endpoints": ["EP-043", "EP-044", "EP-045", "EP-053", "EP-057"], "fields_mapped": 10, "fields_total": 10, "rules_mapped": 17, "rules_total": 17, "gaps": [] },
+    { "feature_id": "F-004", "title": "Inventory / Stock Management", "priority": "must", "status": "fully_covered", "entities": ["InventoryItem", "StockMovement"], "endpoints": ["EP-023", "EP-024", "EP-025", "EP-026", "EP-027", "EP-028"], "fields_mapped": 4, "fields_total": 4, "rules_mapped": 4, "rules_total": 4, "gaps": [] },
+    { "feature_id": "F-005", "title": "Menu Management", "priority": "must", "status": "fully_covered", "entities": ["MenuItem", "Category"], "endpoints": ["EP-012", "EP-013", "EP-014", "EP-015", "EP-016"], "fields_mapped": 6, "fields_total": 6, "rules_mapped": 3, "rules_total": 3, "gaps": [] },
+    { "feature_id": "F-006", "title": "Recipe Guide / Cooking Instructions", "priority": "must", "status": "fully_covered", "entities": ["Recipe", "RecipeIngredient", "RecipeStep"], "endpoints": ["EP-017", "EP-018", "EP-019", "EP-020", "EP-021", "EP-022"], "fields_mapped": 6, "fields_total": 6, "rules_mapped": 3, "rules_total": 3, "gaps": [] },
+    { "feature_id": "F-007", "title": "Daily Sales Report & Dashboard", "priority": "must", "status": "fully_covered", "entities": [], "endpoints": ["EP-055", "EP-056"], "fields_mapped": 4, "fields_total": 4, "rules_mapped": 3, "rules_total": 3, "gaps": [], "note": "UI-aggregation feature. Uses Transaction, Shift, InventoryItem data via dashboard endpoint." },
+    { "feature_id": "F-008", "title": "Checklist-based Access Control", "priority": "must", "status": "fully_covered", "entities": ["UserPermission"], "endpoints": ["EP-007"], "fields_mapped": 2, "fields_total": 2, "rules_mapped": 4, "rules_total": 4, "gaps": [] },
+    { "feature_id": "F-009", "title": "Multi-role Authentication / Login", "priority": "must", "status": "fully_covered", "entities": ["User"], "endpoints": ["EP-001", "EP-002", "EP-003", "EP-004", "EP-005", "EP-006"], "fields_mapped": 4, "fields_total": 4, "rules_mapped": 6, "rules_total": 6, "gaps": [] },
+    { "feature_id": "F-015", "title": "Cash Register Shift Management", "priority": "must", "status": "fully_covered", "entities": ["Shift"], "endpoints": ["EP-038", "EP-039", "EP-040", "EP-041", "EP-042", "EP-058"], "fields_mapped": 12, "fields_total": 12, "rules_mapped": 18, "rules_total": 18, "gaps": [] },
+    { "feature_id": "F-016", "title": "POS System Settings (PPN)", "priority": "must", "status": "fully_covered", "entities": ["Settings", "PaymentMethodConfig"], "endpoints": ["EP-051", "EP-052", "EP-053", "EP-054"], "fields_mapped": 5, "fields_total": 5, "rules_mapped": 6, "rules_total": 6, "gaps": [] },
+    { "feature_id": "F-017", "title": "Void / Cancel Order & Transaction", "priority": "must", "status": "fully_covered", "entities": ["VoidRecord"], "endpoints": ["EP-036", "EP-046"], "fields_mapped": 8, "fields_total": 8, "rules_mapped": 9, "rules_total": 9, "gaps": [] },
+    { "feature_id": "F-010", "title": "Table Management", "priority": "should", "status": "fully_covered", "entities": ["Table"], "endpoints": ["EP-029", "EP-030"], "fields_mapped": 5, "fields_total": 5, "rules_mapped": 0, "rules_total": 0, "gaps": [] },
+    { "feature_id": "F-011", "title": "Transaction History", "priority": "should", "status": "fully_covered", "entities": ["Transaction"], "endpoints": ["EP-044", "EP-045"], "fields_mapped": 7, "fields_total": 7, "rules_mapped": 0, "rules_total": 0, "gaps": [] },
+    { "feature_id": "F-012", "title": "Low Stock Notification", "priority": "should", "status": "fully_covered", "entities": ["InventoryItem"], "endpoints": ["EP-056"], "fields_mapped": 4, "fields_total": 4, "rules_mapped": 0, "rules_total": 0, "gaps": [] },
+    { "feature_id": "F-018", "title": "Discount / Promo Management", "priority": "should", "status": "fully_covered", "entities": ["Discount"], "endpoints": ["EP-048", "EP-049", "EP-050"], "fields_mapped": 5, "fields_total": 5, "rules_mapped": 9, "rules_total": 9, "gaps": [] },
+    { "feature_id": "F-013", "title": "Report Export to Excel", "priority": "should", "status": "fully_covered", "entities": ["Transaction"], "endpoints": ["EP-047"], "fields_mapped": 5, "fields_total": 5, "rules_mapped": 0, "rules_total": 0, "gaps": [] },
+    { "feature_id": "F-014", "title": "Menu Categorization", "priority": "could", "status": "fully_covered", "entities": ["Category"], "endpoints": ["EP-008", "EP-009", "EP-010", "EP-011"], "fields_mapped": 3, "fields_total": 3, "rules_mapped": 0, "rules_total": 0, "gaps": [] }
+  ],
+  "coverage_summary": {
+    "must_have": { "fully_covered": 12, "partially_covered": 0, "gap": 0, "ui_only": 0 },
+    "should_have": { "fully_covered": 5, "partially_covered": 0, "gap": 0, "ui_only": 0 },
+    "could_have": { "fully_covered": 1, "partially_covered": 0, "gap": 0, "ui_only": 0 },
+    "blocking_gaps": 0
+  },
+  "cross_validation": {
+    "checks_passed": 8,
+    "checks_total": 8,
+    "results": [
+      { "check": "Entity ↔ API", "status": "pass", "detail": "18 entities, 58 endpoints, all mapped" },
+      { "check": "Tech ↔ Architecture", "status": "pass", "detail": "Folder structure matches offline-first PWA stack" },
+      { "check": "Feature Coverage", "status": "pass", "detail": "All 12 must_have fully covered, 0 gaps" },
+      { "check": "Naming Conventions", "status": "pass", "detail": "PascalCase entities, camelCase fields" },
+      { "check": "D-xxx Uniqueness", "status": "pass", "detail": "T-DATA 001-011, T-SYSTEM 050-063, no overlap" },
+      { "check": "EP-xxx Sequential", "status": "pass", "detail": "EP-001 to EP-058, no gaps" },
+      { "check": "Business Rules", "status": "pass", "detail": "All must_have rules attached to endpoints" },
+      { "check": "State Machines", "status": "pass", "detail": "Order (7 states), Shift (2 states), valid transitions" }
+    ]
+  },
+  "artifacts": [
+    "entities.json",
+    "api-design.json",
+    "tech-stack.json",
+    "architecture.json",
+    "technical-proposal.json",
+    "technical-proposal.md"
+  ],
+  "next_steps": [
+    "Review this technical proposal",
+    "Approve or modify the 16 pending decisions",
+    "Proceed to implementation phase via BA Agent"
+  ]
+}

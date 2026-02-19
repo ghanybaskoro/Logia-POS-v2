@@ -1,0 +1,602 @@
+{
+  "version": "1.0",
+  "storage_type": "offline-first",
+  "entities": [
+    {
+      "name": "User",
+      "description": "Staff member who can log into the POS system. Each user has a role (owner, waiter-cashier, chef) and configurable permissions. Supports PIN-based verification for shift and POS operations.",
+      "source_features": ["F-009", "F-008", "F-015"],
+      "table_name": "users",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "username", "type": "string", "category": "business", "required": true, "unique": true, "default": null, "source": "F-009.fields[0]", "max_length": 100 },
+        { "name": "passwordHash", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-009.fields[1]", "max_length": 255 },
+        { "name": "role", "type": "enum", "category": "business", "required": true, "unique": false, "default": "waiter-cashier", "source": "F-009.fields[2]", "values": ["owner", "waiter-cashier", "chef"] },
+        { "name": "displayName", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-009.fields[3]", "max_length": 150 },
+        { "name": "pin", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-015.fields[2]", "max_length": 6, "note": "4-6 digit PIN for shift and POS entry verification, stored hashed" },
+        { "name": "isActive", "type": "boolean", "category": "business", "required": true, "unique": false, "default": true, "source": "F-009.business_rules[3]" },
+        { "name": "lastLoginAt", "type": "timestamp", "category": "business", "required": false, "unique": false, "default": null, "source": "inferred:structural" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "UserPermission", "type": "one-to-many", "foreign_key": "userId", "cascade_delete": true },
+        { "target": "Shift", "type": "one-to-many", "foreign_key": "cashierId", "cascade_delete": false },
+        { "target": "Order", "type": "one-to-many", "foreign_key": "waiterId", "cascade_delete": false },
+        { "target": "VoidRecord", "type": "one-to-many", "foreign_key": "voidedBy", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["username"], "unique": true },
+        { "fields": ["role"], "unique": false },
+        { "fields": ["isActive"], "unique": false }
+      ]
+    },
+    {
+      "name": "UserPermission",
+      "description": "Per-user permission override for toggleable module access. Each record represents a single permission toggle for a specific user, allowing owner to customize access beyond role defaults.",
+      "source_features": ["F-008"],
+      "table_name": "user_permissions",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "userId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-008.fields[0]" },
+        { "name": "permissionKey", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-008.fields[1]", "max_length": 100, "note": "Permission identifier e.g. perm-view-stock, perm-view-menu" },
+        { "name": "granted", "type": "boolean", "category": "business", "required": true, "unique": false, "default": false, "source": "F-008.fields[1]" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "User", "type": "many-to-one", "foreign_key": "userId", "cascade_delete": true }
+      ],
+      "indexes": [
+        { "fields": ["userId", "permissionKey"], "unique": true },
+        { "fields": ["userId"], "unique": false }
+      ]
+    },
+    {
+      "name": "Category",
+      "description": "Menu item category for organizing items (e.g., Makanan, Minuman, Tambahan). Used for filtering during order creation and menu management.",
+      "source_features": ["F-014", "F-005"],
+      "table_name": "categories",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "name", "type": "string", "category": "business", "required": true, "unique": true, "default": null, "source": "F-005.fields[2]", "max_length": 100 },
+        { "name": "sortOrder", "type": "integer", "category": "business", "required": false, "unique": false, "default": 0, "source": "inferred:structural" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "MenuItem", "type": "one-to-many", "foreign_key": "categoryId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["name"], "unique": true }
+      ]
+    },
+    {
+      "name": "MenuItem",
+      "description": "A dish or drink available for ordering. Has pricing, category, availability toggle, optional image, and can be linked to a recipe for cooking instructions and inventory for stock deduction.",
+      "source_features": ["F-005", "F-001", "F-014"],
+      "table_name": "menu_items",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "name", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-005.fields[0]", "max_length": 200 },
+        { "name": "price", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-005.fields[1]" },
+        { "name": "categoryId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-005.fields[2]" },
+        { "name": "description", "type": "text", "category": "business", "required": false, "unique": false, "default": null, "source": "F-005.fields[3]" },
+        { "name": "isAvailable", "type": "boolean", "category": "business", "required": true, "unique": false, "default": true, "source": "F-005.fields[4]" },
+        { "name": "imageUrl", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-005.fields[5]", "max_length": 500 },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Category", "type": "many-to-one", "foreign_key": "categoryId", "cascade_delete": false },
+        { "target": "Recipe", "type": "one-to-many", "foreign_key": "menuItemId", "cascade_delete": true },
+        { "target": "OrderItem", "type": "one-to-many", "foreign_key": "menuItemId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["categoryId"], "unique": false },
+        { "fields": ["isAvailable"], "unique": false },
+        { "fields": ["name"], "unique": false }
+      ]
+    },
+    {
+      "name": "Recipe",
+      "description": "Cooking guide for a menu item. Contains step-by-step instructions, estimated cooking time, difficulty level, and notes. Accessible from Kitchen Display for chefs.",
+      "source_features": ["F-006"],
+      "table_name": "recipes",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "menuItemId", "type": "uuid", "category": "reference", "required": true, "unique": true, "default": null, "source": "F-006.fields[0]" },
+        { "name": "cookingTime", "type": "integer", "category": "business", "required": false, "unique": false, "default": null, "source": "F-006.fields[3]", "note": "Estimated cooking time in minutes" },
+        { "name": "difficultyLevel", "type": "enum", "category": "business", "required": false, "unique": false, "default": "medium", "source": "F-006.fields[4]", "values": ["easy", "medium", "hard"] },
+        { "name": "notes", "type": "text", "category": "business", "required": false, "unique": false, "default": null, "source": "F-006.fields[5]" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "MenuItem", "type": "many-to-one", "foreign_key": "menuItemId", "cascade_delete": true },
+        { "target": "RecipeIngredient", "type": "one-to-many", "foreign_key": "recipeId", "cascade_delete": true },
+        { "target": "RecipeStep", "type": "one-to-many", "foreign_key": "recipeId", "cascade_delete": true }
+      ],
+      "indexes": [
+        { "fields": ["menuItemId"], "unique": true }
+      ]
+    },
+    {
+      "name": "RecipeIngredient",
+      "description": "Individual ingredient entry within a recipe. Links to an inventory item for automatic stock deduction when orders are placed. Specifies required quantity and unit.",
+      "source_features": ["F-006", "F-004"],
+      "table_name": "recipe_ingredients",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "recipeId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-006.fields[1]" },
+        { "name": "inventoryItemId", "type": "uuid", "category": "reference", "required": false, "unique": false, "default": null, "source": "F-006.business_rules[0]", "note": "Link to inventory item for auto-deduction. Nullable for ingredients not tracked in inventory." },
+        { "name": "name", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-006.fields[1]", "max_length": 200 },
+        { "name": "quantity", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-006.fields[1]" },
+        { "name": "unit", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-006.fields[1]", "max_length": 50 },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Recipe", "type": "many-to-one", "foreign_key": "recipeId", "cascade_delete": true },
+        { "target": "InventoryItem", "type": "many-to-one", "foreign_key": "inventoryItemId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["recipeId"], "unique": false },
+        { "fields": ["inventoryItemId"], "unique": false }
+      ]
+    },
+    {
+      "name": "RecipeStep",
+      "description": "Individual cooking step within a recipe. Ordered sequentially for step-by-step cooking instructions displayed on Kitchen Display.",
+      "source_features": ["F-006"],
+      "table_name": "recipe_steps",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "recipeId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-006.fields[2]" },
+        { "name": "stepNumber", "type": "integer", "category": "business", "required": true, "unique": false, "default": null, "source": "F-006.fields[2]" },
+        { "name": "instruction", "type": "text", "category": "business", "required": true, "unique": false, "default": null, "source": "F-006.fields[2]" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Recipe", "type": "many-to-one", "foreign_key": "recipeId", "cascade_delete": true }
+      ],
+      "indexes": [
+        { "fields": ["recipeId", "stepNumber"], "unique": true }
+      ]
+    },
+    {
+      "name": "InventoryItem",
+      "description": "An ingredient or supply tracked in inventory. Has quantity, unit, and minimum threshold for low-stock alerts. Stock auto-deducts when orders are placed based on recipe ingredients.",
+      "source_features": ["F-004", "F-012"],
+      "table_name": "inventory_items",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "name", "type": "string", "category": "business", "required": true, "unique": true, "default": null, "source": "F-004.fields[0]", "max_length": 200 },
+        { "name": "quantity", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-004.fields[1]" },
+        { "name": "unit", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-004.fields[2]", "max_length": 50 },
+        { "name": "minimumThreshold", "type": "decimal", "category": "business", "required": false, "unique": false, "default": null, "source": "F-004.fields[3]" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "RecipeIngredient", "type": "one-to-many", "foreign_key": "inventoryItemId", "cascade_delete": false },
+        { "target": "StockMovement", "type": "one-to-many", "foreign_key": "inventoryItemId", "cascade_delete": true }
+      ],
+      "indexes": [
+        { "fields": ["name"], "unique": true }
+      ]
+    },
+    {
+      "name": "StockMovement",
+      "description": "Log entry for any stock quantity change. Tracks auto-deductions from orders, manual restocking, and adjustments with reasons. Provides audit trail for inventory.",
+      "source_features": ["F-004"],
+      "table_name": "stock_movements",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "inventoryItemId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-004.acceptance_criteria[3]" },
+        { "name": "type", "type": "enum", "category": "business", "required": true, "unique": false, "default": null, "source": "F-004.acceptance_criteria[3]", "values": ["auto_deduction", "restock", "adjustment"] },
+        { "name": "quantityChange", "type": "decimal", "category": "business", "required": true, "unique": false, "default": null, "source": "F-004.acceptance_criteria[3]", "note": "Positive for additions, negative for deductions" },
+        { "name": "reason", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-004.acceptance_criteria[3]", "max_length": 500 },
+        { "name": "orderId", "type": "uuid", "category": "reference", "required": false, "unique": false, "default": null, "source": "inferred:structural", "note": "Reference to order for auto-deductions" },
+        { "name": "userId", "type": "uuid", "category": "reference", "required": false, "unique": false, "default": null, "source": "inferred:structural", "note": "User who performed manual restock/adjustment" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "InventoryItem", "type": "many-to-one", "foreign_key": "inventoryItemId", "cascade_delete": true },
+        { "target": "Order", "type": "many-to-one", "foreign_key": "orderId", "cascade_delete": false },
+        { "target": "User", "type": "many-to-one", "foreign_key": "userId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["inventoryItemId"], "unique": false },
+        { "fields": ["type"], "unique": false },
+        { "fields": ["createdAt"], "unique": false }
+      ]
+    },
+    {
+      "name": "Table",
+      "description": "Physical restaurant table. Has a visual status (available, occupied, needs_payment) used in the Table Map. Orders are linked to specific tables.",
+      "source_features": ["F-010", "F-001"],
+      "table_name": "tables",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "number", "type": "integer", "category": "business", "required": true, "unique": true, "default": null, "source": "F-001.fields[0]" },
+        { "name": "name", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "inferred:structural", "max_length": 50, "note": "Display name e.g. 'Meja 1'" },
+        { "name": "capacity", "type": "integer", "category": "business", "required": false, "unique": false, "default": 4, "source": "inferred:structural" },
+        { "name": "status", "type": "enum", "category": "business", "required": true, "unique": false, "default": "available", "source": "F-010.acceptance_criteria[0]", "values": ["available", "occupied", "needs_payment"] },
+        { "name": "activeOrderId", "type": "uuid", "category": "reference", "required": false, "unique": false, "default": null, "source": "inferred:structural", "note": "Current active order for this table" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Order", "type": "one-to-many", "foreign_key": "tableId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["number"], "unique": true },
+        { "fields": ["status"], "unique": false }
+      ]
+    },
+    {
+      "name": "Order",
+      "description": "A customer order linked to a table. Contains order items, status tracking through the full lifecycle (pending -> cooking -> ready -> served -> paid), special notes, and supports additional item appending.",
+      "source_features": ["F-001", "F-002", "F-003", "F-017"],
+      "table_name": "orders",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "orderNumber", "type": "string", "category": "business", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:structural", "max_length": 20, "note": "Human-readable order ID e.g. ORD-001" },
+        { "name": "tableId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-001.fields[0]" },
+        { "name": "waiterId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-001.roles_allowed" },
+        { "name": "status", "type": "enum", "category": "business", "required": true, "unique": false, "default": "pending", "source": "F-001.fields[3]", "values": ["pending", "cooking", "ready", "served", "paid", "cancelled", "voided"],
+          "state_machine": {
+            "transitions": [
+              { "from": "pending", "to": "cooking", "trigger": "chef_starts", "allowed_roles": ["chef", "owner"] },
+              { "from": "cooking", "to": "ready", "trigger": "chef_marks_ready", "allowed_roles": ["chef", "owner"] },
+              { "from": "ready", "to": "served", "trigger": "waiter_confirms_served", "allowed_roles": ["waiter-cashier", "owner"] },
+              { "from": "served", "to": "paid", "trigger": "payment_confirmed", "allowed_roles": ["waiter-cashier", "owner"] },
+              { "from": "pending", "to": "cancelled", "trigger": "waiter_cancels", "allowed_roles": ["waiter-cashier", "owner"] },
+              { "from": "paid", "to": "voided", "trigger": "void_processed", "allowed_roles": ["waiter-cashier", "owner"] }
+            ]
+          }
+        },
+        { "name": "specialNotes", "type": "text", "category": "business", "required": false, "unique": false, "default": null, "source": "F-001.fields[2]" },
+        { "name": "subtotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-003.fields[1]", "note": "Sum of all order item line totals" },
+        { "name": "discountId", "type": "uuid", "category": "reference", "required": false, "unique": false, "default": null, "source": "F-018.business_rules[2]" },
+        { "name": "discountAmount", "type": "decimal", "category": "business", "required": false, "unique": false, "default": 0, "source": "F-018.business_rules[3]" },
+        { "name": "cookingStartedAt", "type": "timestamp", "category": "business", "required": false, "unique": false, "default": null, "source": "F-002.fields[5]" },
+        { "name": "readyAt", "type": "timestamp", "category": "business", "required": false, "unique": false, "default": null, "source": "F-002.fields[6]" },
+        { "name": "servedAt", "type": "timestamp", "category": "business", "required": false, "unique": false, "default": null, "source": "inferred:structural" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Table", "type": "many-to-one", "foreign_key": "tableId", "cascade_delete": false },
+        { "target": "User", "type": "many-to-one", "foreign_key": "waiterId", "cascade_delete": false },
+        { "target": "Discount", "type": "many-to-one", "foreign_key": "discountId", "cascade_delete": false },
+        { "target": "OrderItem", "type": "one-to-many", "foreign_key": "orderId", "cascade_delete": true },
+        { "target": "Transaction", "type": "one-to-many", "foreign_key": "orderId", "cascade_delete": false },
+        { "target": "VoidRecord", "type": "one-to-many", "foreign_key": "orderId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["orderNumber"], "unique": true },
+        { "fields": ["tableId"], "unique": false },
+        { "fields": ["status"], "unique": false },
+        { "fields": ["createdAt"], "unique": false },
+        { "fields": ["waiterId"], "unique": false }
+      ]
+    },
+    {
+      "name": "OrderItem",
+      "description": "Individual line item within an order. Links to a menu item with quantity and unit price. Supports 'additional' flag for items added to an existing order (Tambahan).",
+      "source_features": ["F-001"],
+      "table_name": "order_items",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "orderId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-001.fields[1]" },
+        { "name": "menuItemId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-001.fields[1]" },
+        { "name": "menuItemName", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "inferred:structural", "max_length": 200, "note": "Denormalized name for receipts/history even if menu item changes" },
+        { "name": "quantity", "type": "integer", "category": "business", "required": true, "unique": false, "default": 1, "source": "F-001.fields[1]" },
+        { "name": "unitPrice", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "inferred:structural", "note": "Price at time of order (snapshot)" },
+        { "name": "lineTotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "inferred:structural", "note": "quantity * unitPrice" },
+        { "name": "isAdditional", "type": "boolean", "category": "business", "required": true, "unique": false, "default": false, "source": "F-001.fields[4]", "note": "True if added to existing order as Tambahan" },
+        { "name": "specialNotes", "type": "text", "category": "business", "required": false, "unique": false, "default": null, "source": "F-001.fields[2]" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Order", "type": "many-to-one", "foreign_key": "orderId", "cascade_delete": true },
+        { "target": "MenuItem", "type": "many-to-one", "foreign_key": "menuItemId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["orderId"], "unique": false },
+        { "fields": ["menuItemId"], "unique": false }
+      ]
+    },
+    {
+      "name": "Shift",
+      "description": "Cash register shift session. Tracks opening balance, all transactions during the shift, and closing reconciliation. One-way close with mandatory notes on discrepancy. Immutable after closing.",
+      "source_features": ["F-015"],
+      "table_name": "shifts",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "shiftNumber", "type": "string", "category": "business", "required": true, "unique": true, "default": "auto-generated", "source": "F-015.fields[0]", "max_length": 20, "note": "Human-readable e.g. SHF-001" },
+        { "name": "cashierId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-015.fields[1]" },
+        { "name": "openingBalance", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-015.fields[3]" },
+        { "name": "startTime", "type": "timestamp", "category": "business", "required": true, "unique": false, "default": "now()", "source": "F-015.fields[4]" },
+        { "name": "endTime", "type": "timestamp", "category": "business", "required": false, "unique": false, "default": null, "source": "F-015.fields[5]" },
+        { "name": "cashSalesTotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "inferred:structural" },
+        { "name": "digitalSalesTotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-015.fields[9]" },
+        { "name": "totalRevenue", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-015.fields[10]" },
+        { "name": "voidCount", "type": "integer", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-017.business_rules[5]" },
+        { "name": "voidTotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-017.business_rules[5]" },
+        { "name": "discountTotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "inferred:structural" },
+        { "name": "transactionCount", "type": "integer", "category": "business", "required": true, "unique": false, "default": 0, "source": "inferred:structural" },
+        { "name": "expectedCash", "type": "decimal", "category": "business", "required": false, "unique": false, "default": null, "source": "F-015.fields[6]", "note": "opening_balance + cash_sales - cash_voids" },
+        { "name": "actualCash", "type": "decimal", "category": "business", "required": false, "unique": false, "default": null, "source": "F-015.fields[7]" },
+        { "name": "discrepancy", "type": "decimal", "category": "business", "required": false, "unique": false, "default": null, "source": "F-015.fields[8]" },
+        { "name": "closingNotes", "type": "text", "category": "business", "required": false, "unique": false, "default": null, "source": "F-015.fields[11]" },
+        { "name": "status", "type": "enum", "category": "business", "required": true, "unique": false, "default": "open", "source": "F-015.fields[10]", "values": ["open", "closed"],
+          "state_machine": {
+            "transitions": [
+              { "from": "open", "to": "closed", "trigger": "cashier_closes", "allowed_roles": ["waiter-cashier", "owner"] }
+            ]
+          }
+        },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "User", "type": "many-to-one", "foreign_key": "cashierId", "cascade_delete": false },
+        { "target": "Transaction", "type": "one-to-many", "foreign_key": "shiftId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["shiftNumber"], "unique": true },
+        { "fields": ["cashierId"], "unique": false },
+        { "fields": ["status"], "unique": false },
+        { "fields": ["startTime"], "unique": false }
+      ]
+    },
+    {
+      "name": "Transaction",
+      "description": "Completed payment record. Links to an order and shift. Stores full PPN breakdown, specific payment method (Tunai, QRIS, GoPay, OVO, etc.), amount paid, change, and optional digital payment reference/proof.",
+      "source_features": ["F-003", "F-016", "F-011", "F-015"],
+      "table_name": "transactions",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "transactionNumber", "type": "string", "category": "business", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:structural", "max_length": 20, "note": "Human-readable e.g. TRX-001" },
+        { "name": "orderId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-003.fields[0]" },
+        { "name": "shiftId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-015" },
+        { "name": "cashierId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "inferred:structural" },
+        { "name": "tableNumber", "type": "integer", "category": "business", "required": true, "unique": false, "default": null, "source": "inferred:structural", "note": "Denormalized for reporting" },
+        { "name": "subtotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-003.fields[1]" },
+        { "name": "discountName", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-018", "max_length": 200 },
+        { "name": "discountAmount", "type": "decimal", "category": "business", "required": false, "unique": false, "default": 0, "source": "F-018" },
+        { "name": "subtotalAfterDiscount", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-018.business_rules[3]" },
+        { "name": "ppnRate", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-003.fields[2]", "note": "PPN percentage at time of transaction (snapshot)" },
+        { "name": "ppnAmount", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-003.fields[3]" },
+        { "name": "grandTotal", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-003.fields[4]" },
+        { "name": "paymentMethod", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-003.fields[5]", "max_length": 50, "note": "Specific method: Tunai, QRIS, GoPay, OVO, Dana, ShopeePay, Transfer BCA, etc." },
+        { "name": "digitalPaymentRef", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-003.fields[6]", "max_length": 100 },
+        { "name": "transferProofUrl", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-003.fields[7]", "max_length": 500 },
+        { "name": "amountPaid", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-003.fields[8]" },
+        { "name": "changeAmount", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-003.fields[9]" },
+        { "name": "isVoided", "type": "boolean", "category": "business", "required": true, "unique": false, "default": false, "source": "F-017" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Order", "type": "many-to-one", "foreign_key": "orderId", "cascade_delete": false },
+        { "target": "Shift", "type": "many-to-one", "foreign_key": "shiftId", "cascade_delete": false },
+        { "target": "User", "type": "many-to-one", "foreign_key": "cashierId", "cascade_delete": false },
+        { "target": "VoidRecord", "type": "one-to-many", "foreign_key": "transactionId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["transactionNumber"], "unique": true },
+        { "fields": ["orderId"], "unique": false },
+        { "fields": ["shiftId"], "unique": false },
+        { "fields": ["cashierId"], "unique": false },
+        { "fields": ["paymentMethod"], "unique": false },
+        { "fields": ["createdAt"], "unique": false },
+        { "fields": ["isVoided"], "unique": false }
+      ]
+    },
+    {
+      "name": "VoidRecord",
+      "description": "Immutable audit record of a voided order or transaction. Tracks void type (full/partial/cancel), mandatory reason, who performed it, PIN verification, and monetary impact on shift reconciliation.",
+      "source_features": ["F-017"],
+      "table_name": "void_records",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "voidNumber", "type": "string", "category": "business", "required": true, "unique": true, "default": "auto-generated", "source": "F-017.fields[0]", "max_length": 20 },
+        { "name": "orderId", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-017.fields[1]" },
+        { "name": "transactionId", "type": "uuid", "category": "reference", "required": false, "unique": false, "default": null, "source": "inferred:structural", "note": "Set when voiding a paid transaction" },
+        { "name": "shiftId", "type": "uuid", "category": "reference", "required": false, "unique": false, "default": null, "source": "inferred:structural" },
+        { "name": "voidType", "type": "enum", "category": "business", "required": true, "unique": false, "default": null, "source": "F-017.fields[2]", "values": ["full_void", "partial_void", "cancel_before_payment"] },
+        { "name": "voidReason", "type": "enum", "category": "business", "required": true, "unique": false, "default": null, "source": "F-017.fields[3]", "values": ["salah_input", "customer_batal", "item_habis", "lainnya"] },
+        { "name": "voidNotes", "type": "text", "category": "business", "required": false, "unique": false, "default": null, "source": "F-017.fields[4]" },
+        { "name": "voidedBy", "type": "uuid", "category": "reference", "required": true, "unique": false, "default": null, "source": "F-017.fields[5]" },
+        { "name": "voidAmount", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-017.fields[7]" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Order", "type": "many-to-one", "foreign_key": "orderId", "cascade_delete": false },
+        { "target": "Transaction", "type": "many-to-one", "foreign_key": "transactionId", "cascade_delete": false },
+        { "target": "Shift", "type": "many-to-one", "foreign_key": "shiftId", "cascade_delete": false },
+        { "target": "User", "type": "many-to-one", "foreign_key": "voidedBy", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["voidNumber"], "unique": true },
+        { "fields": ["orderId"], "unique": false },
+        { "fields": ["transactionId"], "unique": false },
+        { "fields": ["shiftId"], "unique": false },
+        { "fields": ["createdAt"], "unique": false }
+      ]
+    },
+    {
+      "name": "Discount",
+      "description": "Reusable discount/promo rule created by owner. Can be percentage-based or fixed amount. Active discounts appear as banners on order creation screen and can be applied during payment. Only one discount per order.",
+      "source_features": ["F-018"],
+      "table_name": "discounts",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "name", "type": "string", "category": "business", "required": true, "unique": false, "default": null, "source": "F-018.fields[2]", "max_length": 200 },
+        { "name": "type", "type": "enum", "category": "business", "required": true, "unique": false, "default": "percentage", "source": "F-018.fields[0]", "values": ["percentage", "fixed_amount"] },
+        { "name": "value", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 0, "source": "F-018.fields[1]", "note": "Percentage value (e.g. 10 for 10%) or fixed amount in IDR" },
+        { "name": "appliedTo", "type": "enum", "category": "business", "required": true, "unique": false, "default": "whole_order", "source": "F-018.fields[3]", "values": ["whole_order", "specific_items"] },
+        { "name": "isActive", "type": "boolean", "category": "business", "required": true, "unique": false, "default": true, "source": "F-018.fields[4]" },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [
+        { "target": "Order", "type": "one-to-many", "foreign_key": "discountId", "cascade_delete": false }
+      ],
+      "indexes": [
+        { "fields": ["isActive"], "unique": false }
+      ]
+    },
+    {
+      "name": "Settings",
+      "description": "Singleton system-wide POS configuration. Stores PPN/tax settings, restaurant info for receipts, and receipt customization. Only one record exists.",
+      "source_features": ["F-016"],
+      "table_name": "settings",
+      "type": "singleton",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "ppnEnabled", "type": "boolean", "category": "business", "required": true, "unique": false, "default": true, "source": "F-016.fields[0]" },
+        { "name": "ppnRate", "type": "decimal", "category": "business", "required": true, "unique": false, "default": 11, "source": "F-016.fields[1]", "note": "PPN percentage e.g. 11 for 11%" },
+        { "name": "restaurantName", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-016.fields[2]", "max_length": 200 },
+        { "name": "restaurantAddress", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-016.fields[3]", "max_length": 500 },
+        { "name": "receiptFooter", "type": "string", "category": "business", "required": false, "unique": false, "default": "Terima kasih atas kunjungan Anda!", "source": "F-016.fields[4]", "max_length": 500 },
+        { "name": "restaurantLogoUrl", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "inferred:structural", "max_length": 500 },
+        { "name": "showPpnOnReceipt", "type": "boolean", "category": "business", "required": true, "unique": false, "default": true, "source": "inferred:structural" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [],
+      "indexes": []
+    },
+    {
+      "name": "PaymentMethodConfig",
+      "description": "Configuration for each payment method available in the POS. Stores QR code images for QRIS and e-wallets, bank info for transfers. Owner can enable/disable methods and upload QR images per provider.",
+      "source_features": ["F-016", "F-003"],
+      "table_name": "payment_method_configs",
+      "type": "standard",
+      "attributes": [
+        { "name": "id", "type": "uuid", "category": "system", "required": true, "unique": true, "default": "auto-generated", "source": "inferred:technical" },
+        { "name": "methodType", "type": "enum", "category": "business", "required": true, "unique": false, "default": null, "source": "F-003.fields[5]", "values": ["tunai", "qris", "ewallet", "transfer_bank"] },
+        { "name": "providerName", "type": "string", "category": "business", "required": true, "unique": true, "default": null, "source": "F-003.business_rules[6]", "max_length": 100, "note": "e.g. Tunai, QRIS, GoPay, OVO, Dana, ShopeePay, Transfer BCA" },
+        { "name": "isEnabled", "type": "boolean", "category": "business", "required": true, "unique": false, "default": true, "source": "inferred:structural" },
+        { "name": "qrImageUrl", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "F-003.business_rules[5]", "max_length": 500 },
+        { "name": "bankName", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "inferred:structural", "max_length": 100 },
+        { "name": "bankAccountNumber", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "inferred:structural", "max_length": 50 },
+        { "name": "bankAccountHolder", "type": "string", "category": "business", "required": false, "unique": false, "default": null, "source": "inferred:structural", "max_length": 200 },
+        { "name": "createdAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" },
+        { "name": "updatedAt", "type": "timestamp", "category": "system", "required": true, "unique": false, "default": "now()", "source": "inferred:technical" }
+      ],
+      "relationships": [],
+      "indexes": [
+        { "fields": ["providerName"], "unique": true },
+        { "fields": ["methodType"], "unique": false },
+        { "fields": ["isEnabled"], "unique": false }
+      ]
+    }
+  ],
+  "recommendations": [
+    {
+      "type": "tier_3",
+      "entity": "AuditLog",
+      "reason": "General audit trail beyond void records. Could track all state changes, login attempts, and permission changes. Recommend adding in post-MVP phase.",
+      "priority": "low"
+    },
+    {
+      "type": "tier_3",
+      "entity": "NotificationQueue",
+      "reason": "Kitchen-ready notifications are currently transient (in-memory state). For multi-device sync, a persistent notification queue entity could ensure reliable delivery. Consider for sync layer implementation.",
+      "priority": "medium"
+    }
+  ],
+  "decisions_requiring_approval": [
+    {
+      "id": "D-001",
+      "title": "OrderItem denormalized menuItemName",
+      "description": "OrderItem stores a denormalized copy of the menu item name at time of order. This ensures receipt/history accuracy even if menu item names change later. Trade-off: data duplication vs. historical accuracy.",
+      "options": [
+        { "id": "A", "description": "Keep denormalized name (recommended for POS accuracy)" },
+        { "id": "B", "description": "Always join to MenuItem for display name (simpler but loses history)" }
+      ],
+      "default": "A",
+      "impact": "data_model"
+    },
+    {
+      "id": "D-002",
+      "title": "Transaction snapshots PPN rate",
+      "description": "Each transaction stores the PPN rate at time of payment as a snapshot. This means historical transactions remain accurate even if the owner changes the PPN rate later. Required by F-016 business rule: 'Changes to PPN rate apply to new transactions only, not retroactively.'",
+      "options": [
+        { "id": "A", "description": "Snapshot PPN rate per transaction (recommended, complies with F-016)" }
+      ],
+      "default": "A",
+      "impact": "data_model"
+    },
+    {
+      "id": "D-003",
+      "title": "PaymentMethodConfig as separate entity vs. embedded in Settings",
+      "description": "Payment method configurations (QR codes, bank info, provider toggles) are modeled as a separate entity with multiple records rather than embedded fields in Settings. This supports the per-provider QR image upload pattern (S-017) and makes adding/removing payment methods easier.",
+      "options": [
+        { "id": "A", "description": "Separate PaymentMethodConfig entity (recommended, flexible)" },
+        { "id": "B", "description": "Embed all payment config as JSON in Settings (simpler but rigid)" }
+      ],
+      "default": "A",
+      "impact": "data_model"
+    },
+    {
+      "id": "D-004",
+      "title": "Recipe decomposition into RecipeIngredient + RecipeStep",
+      "description": "Recipe ingredients and steps are modeled as separate child entities rather than JSON arrays within Recipe. This enables relational links between RecipeIngredient and InventoryItem for stock deduction, and proper ordering of steps.",
+      "options": [
+        { "id": "A", "description": "Separate entities (recommended, enables inventory linking)" },
+        { "id": "B", "description": "JSON arrays in Recipe (simpler but no relational integrity)" }
+      ],
+      "default": "A",
+      "impact": "data_model"
+    },
+    {
+      "id": "D-005",
+      "title": "Table status as computed vs stored",
+      "description": "Table status could be computed from active orders (no order = available, has unpaid order = occupied, has served order = needs_payment) or stored as a field. Stored allows faster reads but requires sync when order status changes.",
+      "options": [
+        { "id": "A", "description": "Stored status with activeOrderId reference (recommended for offline-first performance)" },
+        { "id": "B", "description": "Computed from orders (simpler data model, slower reads)" }
+      ],
+      "default": "A",
+      "impact": "data_model"
+    }
+  ],
+  "summary": {
+    "total_entities": 18,
+    "total_fields": 156,
+    "relationships": 28,
+    "junction_tables": 0,
+    "decisions_pending": 5,
+    "entity_breakdown": {
+      "standard": 17,
+      "singleton": 1,
+      "junction": 0
+    },
+    "field_breakdown": {
+      "business": 96,
+      "system": 39,
+      "reference": 21
+    }
+  }
+}

@@ -1,0 +1,513 @@
+{
+  "version": "1.0",
+  "pattern": "offline-first-pwa",
+  "description": "Offline-first Progressive Web App with local-first data architecture. All core operations (orders, payments, inventory, auth) work entirely from IndexedDB on the client device. Express.js server provides cloud sync and backup when internet is available. Four distinct interface layouts (dashboard hub, waiter-cashier, kitchen display, admin panel) served from a single React SPA with nested routing.",
+  "app_type": "offline-first",
+  "complexity_tier": "complex",
+  "folder_structure": {
+    "src/": "Frontend React application root",
+    "src/main.tsx": "Application entry point, registers service worker",
+    "src/App.tsx": "Root component with React Router provider and global layout",
+    "src/vite-env.d.ts": "Vite environment type declarations",
+
+    "src/pages/": "Page components organized by interface",
+    "src/pages/auth/": "Authentication pages",
+    "src/pages/auth/LoginPage.tsx": "Login screen (S-001)",
+    "src/pages/dashboard/": "Dashboard hub pages",
+    "src/pages/dashboard/DashboardHubPage.tsx": "Main dashboard hub (S-016)",
+    "src/pages/pos/": "Waiter/cashier POS operational pages",
+    "src/pages/pos/OrderListPage.tsx": "Order list with notifications (S-002)",
+    "src/pages/pos/CreateOrderPage.tsx": "Create/edit/add to order (S-003)",
+    "src/pages/pos/PaymentPage.tsx": "Payment processing (S-004)",
+    "src/pages/pos/TableMapPage.tsx": "Table map overview (S-005)",
+    "src/pages/pos/OpenShiftPage.tsx": "Open shift with PIN (S-014)",
+    "src/pages/pos/CloseShiftPage.tsx": "Close shift reconciliation (S-015)",
+    "src/pages/kitchen/": "Kitchen display pages",
+    "src/pages/kitchen/KitchenQueuePage.tsx": "Kitchen order queue (S-006)",
+    "src/pages/kitchen/RecipeViewerPage.tsx": "Recipe viewer for kitchen (S-007)",
+    "src/pages/admin/": "Admin panel pages",
+    "src/pages/admin/AdminDashboardPage.tsx": "Business dashboard/reports (S-008)",
+    "src/pages/admin/MenuManagementPage.tsx": "Menu CRUD (S-009)",
+    "src/pages/admin/RecipeManagementPage.tsx": "Recipe CRUD (S-010)",
+    "src/pages/admin/InventoryPage.tsx": "Stock management (S-011)",
+    "src/pages/admin/TransactionHistoryPage.tsx": "Transaction history/reports (S-012)",
+    "src/pages/admin/UserAccessPage.tsx": "User & access control (S-013)",
+    "src/pages/admin/SettingsPage.tsx": "POS system settings (S-017)",
+
+    "src/components/": "Reusable UI components",
+    "src/components/ui/": "Base UI primitives (Button, Input, Modal, Badge, Card, Toggle, etc.)",
+    "src/components/layout/": "Layout shells for each interface type",
+    "src/components/layout/DashboardLayout.tsx": "Dashboard hub fullscreen layout",
+    "src/components/layout/PosLayout.tsx": "Waiter-cashier layout with bottom tabs and shift status bar",
+    "src/components/layout/KitchenLayout.tsx": "Kitchen display fullscreen layout with minimal nav",
+    "src/components/layout/AdminLayout.tsx": "Admin panel layout with sidebar navigation",
+    "src/components/order/": "Order-related components (OrderCard, OrderSummary, etc.)",
+    "src/components/kitchen/": "Kitchen-specific components (KitchenOrderCard, ElapsedTimer, etc.)",
+    "src/components/payment/": "Payment components (Numpad, PaymentMethodTabs, SuccessModal, etc.)",
+    "src/components/shift/": "Shift components (ShiftStatusBar, PinInput, DiscrepancyIndicator, etc.)",
+    "src/components/admin/": "Admin components (DataTable, KpiCard, ChartArea, etc.)",
+    "src/components/common/": "Shared components (SearchBar, DateRangePicker, ExportButton, etc.)",
+
+    "src/stores/": "Zustand state stores",
+    "src/stores/authStore.ts": "Authentication state (current user, token, role)",
+    "src/stores/orderStore.ts": "Active orders and kitchen-ready notifications",
+    "src/stores/shiftStore.ts": "Active shift state (opening balance, running totals)",
+    "src/stores/uiStore.ts": "UI state (active interface, modals, toasts)",
+
+    "src/db/": "Dexie IndexedDB database layer",
+    "src/db/database.ts": "Dexie database class definition with table schemas and versioning",
+    "src/db/hooks.ts": "Custom React hooks wrapping Dexie live queries per entity",
+    "src/db/seed.ts": "Initial seed data (default owner account, default settings)",
+
+    "src/services/": "Business logic services",
+    "src/services/authService.ts": "Local authentication logic (login, token generation, PIN verification)",
+    "src/services/orderService.ts": "Order CRUD, status transitions, additional items",
+    "src/services/paymentService.ts": "Payment processing, PPN calculation, receipt generation",
+    "src/services/inventoryService.ts": "Stock deduction, restock, threshold checks",
+    "src/services/shiftService.ts": "Shift open/close, cash reconciliation",
+    "src/services/syncService.ts": "Background sync with server when online",
+    "src/services/printService.ts": "Thermal printer integration (Web Bluetooth/USB)",
+    "src/services/exportService.ts": "Excel export generation",
+
+    "src/types/": "Shared TypeScript type definitions",
+    "src/types/entities.ts": "Entity interfaces (Order, MenuItem, User, etc.)",
+    "src/types/api.ts": "API request/response types for sync server",
+    "src/types/enums.ts": "Enums (OrderStatus, PaymentMethod, VoidReason, etc.)",
+
+    "src/utils/": "Utility functions",
+    "src/utils/currency.ts": "Rupiah formatting (Rp X.XXX)",
+    "src/utils/date.ts": "Date formatting, elapsed time calculation",
+    "src/utils/validation.ts": "Zod schemas for form validation",
+    "src/utils/uuid.ts": "UUID generation wrapper",
+
+    "src/hooks/": "Custom React hooks",
+    "src/hooks/useAuth.ts": "Auth state and guards",
+    "src/hooks/usePermissions.ts": "Permission checking for current user",
+    "src/hooks/usePinGate.ts": "PIN verification gate logic",
+    "src/hooks/useShift.ts": "Active shift data and status",
+    "src/hooks/useOnlineStatus.ts": "Network connectivity detection for sync",
+
+    "src/routes/": "Route configuration",
+    "src/routes/index.tsx": "Route definitions with nested layouts and guards",
+    "src/routes/guards.tsx": "Route guards (AuthGuard, RoleGuard, ShiftGuard, PinGateGuard)",
+
+    "src/config/": "App configuration",
+    "src/config/constants.ts": "App-wide constants (thresholds, timeouts, limits)",
+    "src/config/permissions.ts": "Default permission sets per role",
+
+    "src/assets/": "Static assets (images, sounds)",
+    "src/assets/sounds/": "Audio files (kitchen notification chime)",
+
+    "server/": "Express.js sync server",
+    "server/src/": "Server source code",
+    "server/src/index.ts": "Server entry point",
+    "server/src/routes/": "API route handlers for sync endpoints",
+    "server/src/routes/auth.ts": "Authentication routes (cloud login, token refresh)",
+    "server/src/routes/sync.ts": "Data sync routes (push/pull changes)",
+    "server/src/middleware/": "Express middleware",
+    "server/src/middleware/auth.ts": "JWT verification middleware",
+    "server/src/middleware/validation.ts": "Zod validation middleware",
+    "server/src/services/": "Server business logic",
+    "server/src/services/syncResolver.ts": "Conflict resolution for multi-device sync",
+
+    "prisma/": "Prisma ORM configuration",
+    "prisma/schema.prisma": "Database schema definition (mirrors client entities for sync)",
+    "prisma/migrations/": "Database migration files",
+    "prisma/seed.ts": "Database seed script",
+
+    "tests/": "Test files",
+    "tests/unit/": "Unit tests (services, utils)",
+    "tests/component/": "Component tests (React Testing Library)",
+    "tests/api/": "API integration tests (Supertest)",
+    "tests/e2e/": "End-to-end tests (Playwright)",
+
+    "public/": "Static public assets",
+    "public/manifest.json": "PWA manifest (app name, icons, theme)",
+    "public/icons/": "PWA icons in various sizes",
+    "public/sw.js": "Service worker (generated by Workbox)"
+  },
+  "auth_flow": {
+    "type": "local-first-jwt",
+    "description": "Authentication works entirely offline using locally stored credentials in IndexedDB. JWT tokens are generated and validated on the client device. Server-side auth is only used for cloud sync API access when online.",
+    "steps": [
+      "1. User enters username + password on Login Screen (S-001)",
+      "2. Client reads User record from IndexedDB by username",
+      "3. Client compares password hash using bcrypt (runs in Web Worker to avoid UI blocking)",
+      "4. If valid: generate JWT token locally (signed with device-local secret stored in IndexedDB)",
+      "5. Store token in memory (Zustand authStore) and sessionStorage (survive page refresh)",
+      "6. Route user to Main Dashboard Hub (S-016)",
+      "7. Dashboard Hub renders role-appropriate menu cards based on user.role and user.permissions",
+      "8. For POS access from outside POS context: PIN Gate modal (C-024) requires additional PIN verification",
+      "9. Token expiry: 12 hours. After expiry, user must re-login.",
+      "10. On logout: clear token from authStore and sessionStorage, route to S-001"
+    ],
+    "middleware": {
+      "client": [
+        {
+          "name": "AuthGuard",
+          "description": "Protects all routes except /login. Checks for valid JWT in authStore. Redirects to S-001 if no token or expired.",
+          "applies_to": "All routes except /login"
+        },
+        {
+          "name": "RoleGuard",
+          "description": "Checks if current user's role has access to the target route. Owner has access to all routes. Waiter-cashier and chef have restricted access based on role + toggleable permissions.",
+          "applies_to": "All protected routes"
+        },
+        {
+          "name": "PinGateGuard",
+          "description": "Requires PIN re-verification when entering POS screens (S-002 to S-005) from outside POS context. Not triggered when navigating within POS screens. Uses navigation history to determine context.",
+          "applies_to": "/pos/* routes when entering from non-POS route"
+        },
+        {
+          "name": "ShiftGuard",
+          "description": "Checks for active shift before allowing payment processing. Redirects to Open Shift (S-014) if no active shift when accessing payment-related routes.",
+          "applies_to": "/pos/payment, /pos/orders (payment actions)"
+        }
+      ],
+      "server": [
+        {
+          "name": "verifyToken",
+          "description": "Validates JWT token for sync API requests. Uses server-side secret (different from client-local secret).",
+          "applies_to": "All /api/sync/* routes"
+        }
+      ]
+    }
+  },
+  "data_flow": {
+    "primary": {
+      "name": "Local-first data flow",
+      "description": "All data operations happen against IndexedDB first. The UI reacts to local data changes via Dexie live queries and Zustand stores. No network dependency for any core operation.",
+      "flow": [
+        "1. User interaction triggers action in React component",
+        "2. Component calls service function (e.g., orderService.createOrder())",
+        "3. Service writes to IndexedDB via Dexie (e.g., db.orders.add(order))",
+        "4. Dexie live query in React hook auto-updates subscribed components",
+        "5. For cross-interface state (notifications, shift): service also updates Zustand store",
+        "6. Zustand subscribers in other interfaces re-render with new state",
+        "7. SyncService detects new/modified records and queues them for background sync"
+      ]
+    },
+    "sync": {
+      "name": "Background sync flow",
+      "description": "When internet is available, a background process syncs local IndexedDB changes to the PostgreSQL server. Conflict resolution uses last-write-wins with timestamp comparison.",
+      "flow": [
+        "1. SyncService monitors navigator.onLine status",
+        "2. When online: scan IndexedDB for records with sync_status='pending'",
+        "3. Batch pending records and POST to server /api/sync/push",
+        "4. Server validates, resolves conflicts (timestamp-based), stores in PostgreSQL",
+        "5. Server responds with any changes from other devices",
+        "6. Client applies server changes to IndexedDB, marks as sync_status='synced'",
+        "7. If conflict: mark sync_status='conflict' for manual resolution"
+      ]
+    },
+    "real_time_local": {
+      "name": "Cross-interface real-time state",
+      "description": "Real-time state sharing between interfaces on the SAME device. No WebSocket needed since all interfaces are tabs/routes in the same SPA.",
+      "mechanisms": [
+        {
+          "feature": "Kitchen-ready notifications (F-002)",
+          "flow": "Chef marks order 'ready' on S-006 → orderService updates order status in IndexedDB + pushes notification to Zustand orderStore.kitchenReadyNotifications → S-002 OrderListPage reads from orderStore and shows notification bar",
+          "store": "orderStore"
+        },
+        {
+          "feature": "Shift status (F-015)",
+          "flow": "Cashier opens shift on S-014 → shiftService creates shift in IndexedDB + sets Zustand shiftStore.activeShift → All POS pages read shiftStore for status bar rendering",
+          "store": "shiftStore"
+        },
+        {
+          "feature": "Order status updates",
+          "flow": "Any status change writes to IndexedDB → Dexie live queries auto-update all subscribed pages (S-002 order list, S-005 table map, S-006 kitchen queue)",
+          "store": "Dexie live queries (no Zustand needed)"
+        }
+      ]
+    }
+  },
+  "screen_mapping": [
+    {
+      "screen_id": "S-001",
+      "screen_name": "Login Screen",
+      "page_component": "LoginPage",
+      "route": "/login",
+      "interface": "shared",
+      "guards": [],
+      "layout": "none (standalone)"
+    },
+    {
+      "screen_id": "S-016",
+      "screen_name": "Main Dashboard Hub",
+      "page_component": "DashboardHubPage",
+      "route": "/dashboard",
+      "interface": "shared",
+      "guards": ["AuthGuard"],
+      "layout": "DashboardLayout"
+    },
+    {
+      "screen_id": "S-002",
+      "screen_name": "Order List",
+      "page_component": "OrderListPage",
+      "route": "/pos/orders",
+      "interface": "waiter-cashier-ui",
+      "guards": ["AuthGuard", "RoleGuard", "PinGateGuard"],
+      "layout": "PosLayout"
+    },
+    {
+      "screen_id": "S-003",
+      "screen_name": "Create / Edit / Add to Order",
+      "page_component": "CreateOrderPage",
+      "route": "/pos/orders/new",
+      "route_alt": "/pos/orders/:orderId/add",
+      "interface": "waiter-cashier-ui",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "PosLayout"
+    },
+    {
+      "screen_id": "S-004",
+      "screen_name": "Payment Screen",
+      "page_component": "PaymentPage",
+      "route": "/pos/orders/:orderId/pay",
+      "interface": "waiter-cashier-ui",
+      "guards": ["AuthGuard", "RoleGuard", "ShiftGuard"],
+      "layout": "PosLayout"
+    },
+    {
+      "screen_id": "S-005",
+      "screen_name": "Table Map",
+      "page_component": "TableMapPage",
+      "route": "/pos/tables",
+      "interface": "waiter-cashier-ui",
+      "guards": ["AuthGuard", "RoleGuard", "PinGateGuard"],
+      "layout": "PosLayout"
+    },
+    {
+      "screen_id": "S-014",
+      "screen_name": "Open Shift (Buka Kasir)",
+      "page_component": "OpenShiftPage",
+      "route": "/pos/shift/open",
+      "interface": "waiter-cashier-ui",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "PosLayout"
+    },
+    {
+      "screen_id": "S-015",
+      "screen_name": "Close Shift (Tutup Kasir)",
+      "page_component": "CloseShiftPage",
+      "route": "/pos/shift/close",
+      "interface": "waiter-cashier-ui",
+      "guards": ["AuthGuard", "RoleGuard", "ShiftGuard"],
+      "layout": "none (standalone, one-way session)",
+      "special": "No navigation bar. Warning banner at top. Back navigation disabled."
+    },
+    {
+      "screen_id": "S-006",
+      "screen_name": "Kitchen Order Queue",
+      "page_component": "KitchenQueuePage",
+      "route": "/kitchen/queue",
+      "interface": "kitchen-display",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "KitchenLayout"
+    },
+    {
+      "screen_id": "S-007",
+      "screen_name": "Recipe Viewer",
+      "page_component": "RecipeViewerPage",
+      "route": "/kitchen/recipe/:menuItemId",
+      "interface": "kitchen-display",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "KitchenLayout"
+    },
+    {
+      "screen_id": "S-008",
+      "screen_name": "Admin Dashboard (Laporan Bisnis)",
+      "page_component": "AdminDashboardPage",
+      "route": "/admin/dashboard",
+      "interface": "admin-panel",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "AdminLayout"
+    },
+    {
+      "screen_id": "S-009",
+      "screen_name": "Menu Management",
+      "page_component": "MenuManagementPage",
+      "route": "/admin/menu",
+      "interface": "admin-panel",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "AdminLayout"
+    },
+    {
+      "screen_id": "S-010",
+      "screen_name": "Recipe Management",
+      "page_component": "RecipeManagementPage",
+      "route": "/admin/recipes",
+      "interface": "admin-panel",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "AdminLayout"
+    },
+    {
+      "screen_id": "S-011",
+      "screen_name": "Inventory / Stock Management",
+      "page_component": "InventoryPage",
+      "route": "/admin/inventory",
+      "interface": "admin-panel",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "AdminLayout"
+    },
+    {
+      "screen_id": "S-012",
+      "screen_name": "Transaction History (Laporan Penjualan)",
+      "page_component": "TransactionHistoryPage",
+      "route": "/admin/transactions",
+      "interface": "admin-panel",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "AdminLayout"
+    },
+    {
+      "screen_id": "S-013",
+      "screen_name": "User & Access Control",
+      "page_component": "UserAccessPage",
+      "route": "/admin/users",
+      "interface": "admin-panel",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "AdminLayout"
+    },
+    {
+      "screen_id": "S-017",
+      "screen_name": "POS System Settings (Pengaturan POS)",
+      "page_component": "SettingsPage",
+      "route": "/admin/settings",
+      "interface": "admin-panel",
+      "guards": ["AuthGuard", "RoleGuard"],
+      "layout": "AdminLayout"
+    }
+  ],
+  "seed_data": {
+    "description": "Initial data seeded into IndexedDB on first app launch. Creates default owner account and default POS settings. No server-side seeding needed for initial setup — app is fully self-contained.",
+    "items": [
+      {
+        "entity": "User",
+        "records": [
+          {
+            "username": "admin",
+            "display_name": "Owner",
+            "role": "owner",
+            "password": "(hashed at seed time: 'admin123')",
+            "pin": "1234",
+            "is_active": true,
+            "permissions": "full_access"
+          }
+        ],
+        "source": "roles.json — owner role is required for initial setup. Default credentials allow first login to configure the system."
+      },
+      {
+        "entity": "Settings",
+        "records": [
+          {
+            "ppn_enabled": true,
+            "ppn_rate": 11,
+            "restaurant_name": "Restoran UMKM",
+            "restaurant_address": "",
+            "receipt_footer": "Terima kasih atas kunjungan Anda!",
+            "qris_image": null,
+            "bank_name": "",
+            "bank_account": "",
+            "bank_holder": "",
+            "ewallet_providers": {
+              "gopay": { "enabled": false, "qr_image": null },
+              "ovo": { "enabled": false, "qr_image": null },
+              "dana": { "enabled": false, "qr_image": null },
+              "shopeepay": { "enabled": false, "qr_image": null }
+            }
+          }
+        ],
+        "source": "features.json F-016 — PPN defaults to 11% (Indonesian standard). Payment method configuration starts empty for owner to set up."
+      },
+      {
+        "entity": "Table",
+        "records": [
+          { "number": 1, "status": "available" },
+          { "number": 2, "status": "available" },
+          { "number": 3, "status": "available" },
+          { "number": 4, "status": "available" },
+          { "number": 5, "status": "available" },
+          { "number": 6, "status": "available" },
+          { "number": 7, "status": "available" },
+          { "number": 8, "status": "available" },
+          { "number": 9, "status": "available" },
+          { "number": 10, "status": "available" }
+        ],
+        "source": "features.json F-010 — Default 10 tables. Owner can configure total number from table management."
+      },
+      {
+        "entity": "Permission",
+        "records": [
+          {
+            "role": "waiter-cashier",
+            "defaults": {
+              "view_stock": false,
+              "view_menu": true,
+              "view_recipe": false,
+              "view_tables": true,
+              "view_reports": false,
+              "view_transactions": false
+            }
+          },
+          {
+            "role": "chef",
+            "defaults": {
+              "view_stock": false,
+              "view_menu": true,
+              "manage_recipe": false
+            }
+          }
+        ],
+        "source": "roles.json — toggleable_permissions with their default values per role"
+      }
+    ]
+  },
+  "decisions_requiring_approval": [
+    {
+      "id": "D-060",
+      "category": "routing_architecture",
+      "choice": "Nested layout routing with 4 interface-specific layouts",
+      "rationale": "layout.json defines 4 distinct interfaces (dashboard-hub, waiter-cashier-ui, kitchen-display, admin-panel) each with different navigation patterns (fullscreen, bottom-tabs, fullscreen-minimal, sidebar). React Router v6 nested routes with layout wrapper components provide clean separation while keeping a single SPA.",
+      "impact": "Each interface group has its own layout shell. Shared components (PinGate, ShiftStatusBar) are injected at the layout level. Navigation between interfaces goes through Dashboard Hub."
+    },
+    {
+      "id": "D-061",
+      "category": "offline_auth",
+      "choice": "Client-side JWT generation with device-local signing secret",
+      "rationale": "Standard JWT flow requires a server to sign tokens. For offline-first, the JWT signing secret is generated on first app launch and stored in IndexedDB. This means tokens are only valid on the device that generated them, which is acceptable for a single-restaurant POS. Server sync uses a different server-side secret.",
+      "impact": "Security trade-off: tokens are device-bound. If someone accesses IndexedDB directly, they can extract the secret. Mitigated by: (1) session timeout, (2) PIN re-verification for sensitive operations, (3) the app targets a controlled restaurant environment."
+    },
+    {
+      "id": "D-062",
+      "category": "data_sync_strategy",
+      "choice": "Last-write-wins with timestamp-based conflict resolution",
+      "rationale": "For UMKM with typically 1-2 devices, complex CRDT-based sync is over-engineering. Last-write-wins based on updated_at timestamps handles the common case. Conflicts (same record edited on two devices while both offline) are rare and can be flagged for manual resolution.",
+      "impact": "Simple sync logic. Rare edge case: if two devices modify the same order offline, the later timestamp wins. This is acceptable for the target use case (small restaurant, few devices)."
+    },
+    {
+      "id": "D-063",
+      "category": "close_shift_navigation",
+      "choice": "Close Shift as standalone page with no layout navigation",
+      "rationale": "F-015 business rules specify 'one-way session — cashier cannot return to operations after initiating close'. Implemented by rendering S-015 without PosLayout navigation (no bottom tabs, no back button). Only exit is completing the close process, which routes back to Dashboard Hub.",
+      "impact": "Ensures cash reconciliation integrity — cashier cannot modify transactions during closing process."
+    }
+  ],
+  "summary": {
+    "total_pages": 17,
+    "total_routes": 18,
+    "interfaces": 4,
+    "layout_components": 4,
+    "route_guards": 4,
+    "zustand_stores": 4,
+    "service_modules": 8,
+    "key_architectural_decisions": [
+      "Offline-first: all features work from IndexedDB, server sync is optional",
+      "Four interface layouts: Dashboard (fullscreen grid), POS (bottom tabs), Kitchen (fullscreen minimal), Admin (sidebar)",
+      "Local-first auth with device-bound JWT and PIN re-verification",
+      "Zustand for cross-interface real-time state (notifications, shift), Dexie for persistent data",
+      "Close Shift rendered without navigation layout to enforce one-way session",
+      "Background sync with last-write-wins conflict resolution"
+    ]
+  }
+}

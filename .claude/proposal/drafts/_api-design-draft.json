@@ -1,0 +1,1610 @@
+{
+  "version": "1.0",
+  "base_path": "/api/v1",
+  "storage_strategy": {
+    "primary": "IndexedDB",
+    "description": "Offline-first architecture. All data stored locally in IndexedDB. REST API used for cloud sync when online. App functions fully offline.",
+    "local_stores": [
+      { "name": "users", "entity": "User", "sync": true },
+      { "name": "user_permissions", "entity": "UserPermission", "sync": true },
+      { "name": "categories", "entity": "Category", "sync": true },
+      { "name": "menu_items", "entity": "MenuItem", "sync": true },
+      { "name": "recipes", "entity": "Recipe", "sync": true },
+      { "name": "recipe_ingredients", "entity": "RecipeIngredient", "sync": true },
+      { "name": "recipe_steps", "entity": "RecipeStep", "sync": true },
+      { "name": "inventory_items", "entity": "InventoryItem", "sync": true },
+      { "name": "stock_movements", "entity": "StockMovement", "sync": true },
+      { "name": "tables", "entity": "Table", "sync": true },
+      { "name": "orders", "entity": "Order", "sync": true },
+      { "name": "order_items", "entity": "OrderItem", "sync": true },
+      { "name": "shifts", "entity": "Shift", "sync": true },
+      { "name": "transactions", "entity": "Transaction", "sync": true },
+      { "name": "void_records", "entity": "VoidRecord", "sync": true },
+      { "name": "discounts", "entity": "Discount", "sync": true },
+      { "name": "settings", "entity": "Settings", "sync": true },
+      { "name": "payment_method_configs", "entity": "PaymentMethodConfig", "sync": true }
+    ]
+  },
+  "auth": {
+    "type": "local_auth",
+    "description": "Authentication is handled locally. Username/password validated against local database. No internet required for login. Session token stored in memory/localStorage.",
+    "session_management": "JWT-like local token with configurable timeout",
+    "pin_verification": "Separate PIN check for shift operations and POS entry"
+  },
+  "endpoints": [
+    {
+      "id": "EP-001",
+      "method": "POST",
+      "path": "/auth/login",
+      "description": "Authenticate user with username and password. Returns session token and user profile with role.",
+      "source_features": ["F-009"],
+      "auth_required": false,
+      "roles_allowed": [],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "username", "type": "string", "required": true },
+          { "name": "password", "type": "string", "required": true }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ token, user: { id, username, displayName, role, permissions[], isActive } }" },
+        "errors": [
+          { "status": 401, "code": "INVALID_CREDENTIALS", "message": "Username or password is incorrect" },
+          { "status": 403, "code": "ACCOUNT_DEACTIVATED", "message": "Account has been deactivated" }
+        ]
+      },
+      "business_rules": [
+        "F-009: Each user must have a unique username",
+        "F-009: Failed login attempts are logged"
+      ],
+      "related_entity": "User"
+    },
+    {
+      "id": "EP-002",
+      "method": "POST",
+      "path": "/auth/verify-pin",
+      "description": "Verify cashier PIN for shift operations and POS screen entry.",
+      "source_features": ["F-015"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "pin", "type": "string", "required": true }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ verified: true }" },
+        "errors": [
+          { "status": 401, "code": "INVALID_PIN", "message": "PIN is incorrect" },
+          { "status": 429, "code": "PIN_LOCKED", "message": "Too many attempts. Locked for 5 minutes." }
+        ]
+      },
+      "business_rules": [
+        "F-015: 3 failed attempts locks PIN for 5 minutes",
+        "F-015: PIN is 4-6 digits set per user by owner"
+      ],
+      "related_entity": "User"
+    },
+    {
+      "id": "EP-003",
+      "method": "GET",
+      "path": "/users",
+      "description": "List all user accounts with role and status information.",
+      "source_features": ["F-009"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [
+          { "name": "role", "type": "string", "required": false, "description": "Filter by role" },
+          { "name": "status", "type": "string", "required": false, "description": "Filter by active/inactive" },
+          { "name": "search", "type": "string", "required": false, "description": "Search by name or username" }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ users: [{ id, username, displayName, role, isActive, lastLoginAt }] }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "User"
+    },
+    {
+      "id": "EP-004",
+      "method": "GET",
+      "path": "/users/:id",
+      "description": "Get a single user with full details including permissions.",
+      "source_features": ["F-009", "F-008"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ user: { id, username, displayName, role, isActive, lastLoginAt, permissions[] } }" },
+        "errors": [
+          { "status": 404, "code": "USER_NOT_FOUND", "message": "User not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "User"
+    },
+    {
+      "id": "EP-005",
+      "method": "POST",
+      "path": "/users",
+      "description": "Create a new user account with role assignment.",
+      "source_features": ["F-009"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "username", "type": "string", "required": true },
+          { "name": "password", "type": "string", "required": true },
+          { "name": "displayName", "type": "string", "required": true },
+          { "name": "role", "type": "enum", "required": true, "values": ["waiter-cashier", "chef"] },
+          { "name": "pin", "type": "string", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ user: { id, username, displayName, role, isActive } }" },
+        "errors": [
+          { "status": 409, "code": "USERNAME_TAKEN", "message": "Username already exists" }
+        ]
+      },
+      "business_rules": [
+        "F-009: Only Owner can create user accounts",
+        "F-009: Each user must have a unique username",
+        "F-009: Owner can set PIN per user"
+      ],
+      "related_entity": "User"
+    },
+    {
+      "id": "EP-006",
+      "method": "PATCH",
+      "path": "/users/:id",
+      "description": "Update user account details (display name, role, active status, PIN).",
+      "source_features": ["F-009"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "displayName", "type": "string", "required": false },
+          { "name": "password", "type": "string", "required": false },
+          { "name": "role", "type": "enum", "required": false },
+          { "name": "isActive", "type": "boolean", "required": false },
+          { "name": "pin", "type": "string", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ user: { id, username, displayName, role, isActive } }" },
+        "errors": [
+          { "status": 404, "code": "USER_NOT_FOUND", "message": "User not found" }
+        ]
+      },
+      "business_rules": [
+        "F-009: Owner can edit and deactivate user accounts",
+        "F-009: Owner can set and reset PIN per user"
+      ],
+      "related_entity": "User"
+    },
+    {
+      "id": "EP-007",
+      "method": "PUT",
+      "path": "/users/:id/permissions",
+      "description": "Set all permission overrides for a specific user via checklist.",
+      "source_features": ["F-008"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "permissions", "type": "array", "required": true, "description": "[{ permissionKey, granted }]" }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ permissions: [{ permissionKey, granted }] }" },
+        "errors": [
+          { "status": 404, "code": "USER_NOT_FOUND", "message": "User not found" }
+        ]
+      },
+      "business_rules": [
+        "F-008: Only Owner can access the access control panel",
+        "F-008: Permission changes take effect immediately",
+        "F-008: Each role has default permissions that can be overridden per individual user",
+        "F-008: Core permissions cannot be removed"
+      ],
+      "related_entity": "UserPermission"
+    },
+    {
+      "id": "EP-008",
+      "method": "GET",
+      "path": "/categories",
+      "description": "List all menu categories.",
+      "source_features": ["F-014", "F-005"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": { "query": [], "path": [], "body": [] },
+      "response": {
+        "success": { "status": 200, "body": "{ categories: [{ id, name, sortOrder }] }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "Category"
+    },
+    {
+      "id": "EP-009",
+      "method": "POST",
+      "path": "/categories",
+      "description": "Create a new menu category.",
+      "source_features": ["F-014"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "name", "type": "string", "required": true },
+          { "name": "sortOrder", "type": "integer", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ category: { id, name, sortOrder } }" },
+        "errors": [
+          { "status": 409, "code": "CATEGORY_EXISTS", "message": "Category name already exists" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "Category"
+    },
+    {
+      "id": "EP-010",
+      "method": "PATCH",
+      "path": "/categories/:id",
+      "description": "Update a category name or sort order.",
+      "source_features": ["F-014"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "name", "type": "string", "required": false },
+          { "name": "sortOrder", "type": "integer", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ category: { id, name, sortOrder } }" },
+        "errors": [
+          { "status": 404, "code": "CATEGORY_NOT_FOUND", "message": "Category not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "Category"
+    },
+    {
+      "id": "EP-011",
+      "method": "DELETE",
+      "path": "/categories/:id",
+      "description": "Delete a menu category. Menu items in this category must be reassigned first.",
+      "source_features": ["F-014"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 204, "body": null },
+        "errors": [
+          { "status": 404, "code": "CATEGORY_NOT_FOUND", "message": "Category not found" },
+          { "status": 409, "code": "CATEGORY_IN_USE", "message": "Category still has menu items assigned" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "Category"
+    },
+    {
+      "id": "EP-012",
+      "method": "GET",
+      "path": "/menu-items",
+      "description": "List all menu items with category info. Supports filtering by category, availability, and search.",
+      "source_features": ["F-005", "F-001"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": {
+        "query": [
+          { "name": "categoryId", "type": "uuid", "required": false },
+          { "name": "isAvailable", "type": "boolean", "required": false },
+          { "name": "search", "type": "string", "required": false }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ menuItems: [{ id, name, price, categoryId, categoryName, description, isAvailable, imageUrl }] }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-005: Unavailable items are hidden from the order screen"
+      ],
+      "related_entity": "MenuItem"
+    },
+    {
+      "id": "EP-013",
+      "method": "GET",
+      "path": "/menu-items/:id",
+      "description": "Get a single menu item with full details.",
+      "source_features": ["F-005"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ menuItem: { id, name, price, categoryId, description, isAvailable, imageUrl, recipe } }" },
+        "errors": [
+          { "status": 404, "code": "MENU_ITEM_NOT_FOUND", "message": "Menu item not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "MenuItem"
+    },
+    {
+      "id": "EP-014",
+      "method": "POST",
+      "path": "/menu-items",
+      "description": "Create a new menu item.",
+      "source_features": ["F-005"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "name", "type": "string", "required": true },
+          { "name": "price", "type": "decimal", "required": true },
+          { "name": "categoryId", "type": "uuid", "required": true },
+          { "name": "description", "type": "string", "required": false },
+          { "name": "isAvailable", "type": "boolean", "required": false, "default": true },
+          { "name": "image", "type": "file", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ menuItem: { id, name, price, categoryId, description, isAvailable, imageUrl } }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-005: Price changes take effect immediately for new orders"
+      ],
+      "related_entity": "MenuItem"
+    },
+    {
+      "id": "EP-015",
+      "method": "PATCH",
+      "path": "/menu-items/:id",
+      "description": "Update a menu item (name, price, category, availability, etc.).",
+      "source_features": ["F-005"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "name", "type": "string", "required": false },
+          { "name": "price", "type": "decimal", "required": false },
+          { "name": "categoryId", "type": "uuid", "required": false },
+          { "name": "description", "type": "string", "required": false },
+          { "name": "isAvailable", "type": "boolean", "required": false },
+          { "name": "image", "type": "file", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ menuItem: { id, name, price, categoryId, description, isAvailable, imageUrl } }" },
+        "errors": [
+          { "status": 404, "code": "MENU_ITEM_NOT_FOUND", "message": "Menu item not found" }
+        ]
+      },
+      "business_rules": [
+        "F-005: Price changes take effect immediately for new orders",
+        "F-005: Availability toggle immediately affects order screen"
+      ],
+      "related_entity": "MenuItem"
+    },
+    {
+      "id": "EP-016",
+      "method": "DELETE",
+      "path": "/menu-items/:id",
+      "description": "Delete a menu item. Cannot delete if referenced by active orders.",
+      "source_features": ["F-005"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 204, "body": null },
+        "errors": [
+          { "status": 404, "code": "MENU_ITEM_NOT_FOUND", "message": "Menu item not found" },
+          { "status": 409, "code": "MENU_ITEM_IN_USE", "message": "Menu item is referenced by active orders" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "MenuItem"
+    },
+    {
+      "id": "EP-017",
+      "method": "GET",
+      "path": "/recipes",
+      "description": "List all recipes with summary info (menu item name, cooking time, difficulty).",
+      "source_features": ["F-006"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": {
+        "query": [
+          { "name": "search", "type": "string", "required": false }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ recipes: [{ id, menuItemId, menuItemName, cookingTime, difficultyLevel, ingredientCount, stepCount }] }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "Recipe"
+    },
+    {
+      "id": "EP-018",
+      "method": "GET",
+      "path": "/recipes/:id",
+      "description": "Get full recipe details including ingredients and steps.",
+      "source_features": ["F-006"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ recipe: { id, menuItemId, cookingTime, difficultyLevel, notes, ingredients: [{ id, name, quantity, unit, inventoryItemId }], steps: [{ id, stepNumber, instruction }] } }" },
+        "errors": [
+          { "status": 404, "code": "RECIPE_NOT_FOUND", "message": "Recipe not found" }
+        ]
+      },
+      "business_rules": [
+        "F-006: Recipe is viewable from Kitchen Display per order item"
+      ],
+      "related_entity": "Recipe"
+    },
+    {
+      "id": "EP-019",
+      "method": "GET",
+      "path": "/recipes/by-menu-item/:menuItemId",
+      "description": "Get recipe for a specific menu item (used by kitchen display to load recipe from order item).",
+      "source_features": ["F-006"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "menuItemId", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ recipe: { id, menuItemId, cookingTime, difficultyLevel, notes, ingredients[], steps[] } }" },
+        "errors": [
+          { "status": 404, "code": "RECIPE_NOT_FOUND", "message": "No recipe found for this menu item" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "Recipe"
+    },
+    {
+      "id": "EP-020",
+      "method": "POST",
+      "path": "/recipes",
+      "description": "Create a new recipe with ingredients and steps for a menu item.",
+      "source_features": ["F-006"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "menuItemId", "type": "uuid", "required": true },
+          { "name": "cookingTime", "type": "integer", "required": false },
+          { "name": "difficultyLevel", "type": "enum", "required": false, "values": ["easy", "medium", "hard"] },
+          { "name": "notes", "type": "string", "required": false },
+          { "name": "ingredients", "type": "array", "required": true, "description": "[{ name, quantity, unit, inventoryItemId? }]" },
+          { "name": "steps", "type": "array", "required": true, "description": "[{ stepNumber, instruction }]" }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ recipe: { id, menuItemId, cookingTime, difficultyLevel, notes, ingredients[], steps[] } }" },
+        "errors": [
+          { "status": 409, "code": "RECIPE_EXISTS", "message": "Recipe already exists for this menu item" }
+        ]
+      },
+      "business_rules": [
+        "F-006: Recipe ingredients must reference inventory items for stock deduction",
+        "F-006: Only Owner or authorized chef can edit recipes"
+      ],
+      "related_entity": "Recipe"
+    },
+    {
+      "id": "EP-021",
+      "method": "PATCH",
+      "path": "/recipes/:id",
+      "description": "Update a recipe (ingredients, steps, cooking time, difficulty, notes).",
+      "source_features": ["F-006"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "cookingTime", "type": "integer", "required": false },
+          { "name": "difficultyLevel", "type": "enum", "required": false },
+          { "name": "notes", "type": "string", "required": false },
+          { "name": "ingredients", "type": "array", "required": false },
+          { "name": "steps", "type": "array", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ recipe: { id, menuItemId, cookingTime, difficultyLevel, notes, ingredients[], steps[] } }" },
+        "errors": [
+          { "status": 404, "code": "RECIPE_NOT_FOUND", "message": "Recipe not found" }
+        ]
+      },
+      "business_rules": [
+        "F-006: Only Owner or authorized chef can edit recipes"
+      ],
+      "related_entity": "Recipe"
+    },
+    {
+      "id": "EP-022",
+      "method": "DELETE",
+      "path": "/recipes/:id",
+      "description": "Delete a recipe and all its ingredients and steps.",
+      "source_features": ["F-006"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 204, "body": null },
+        "errors": [
+          { "status": 404, "code": "RECIPE_NOT_FOUND", "message": "Recipe not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "Recipe"
+    },
+    {
+      "id": "EP-023",
+      "method": "GET",
+      "path": "/inventory",
+      "description": "List all inventory items with stock levels and status.",
+      "source_features": ["F-004", "F-012"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [
+          { "name": "search", "type": "string", "required": false },
+          { "name": "status", "type": "string", "required": false, "description": "ok | low | critical" }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ items: [{ id, name, quantity, unit, minimumThreshold, status }] }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-012: System shows warning badge when any item is below threshold"
+      ],
+      "related_entity": "InventoryItem"
+    },
+    {
+      "id": "EP-024",
+      "method": "GET",
+      "path": "/inventory/:id",
+      "description": "Get a single inventory item with stock movement history.",
+      "source_features": ["F-004"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ item: { id, name, quantity, unit, minimumThreshold }, movements: [{ id, type, quantityChange, reason, createdAt }] }" },
+        "errors": [
+          { "status": 404, "code": "ITEM_NOT_FOUND", "message": "Inventory item not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "InventoryItem"
+    },
+    {
+      "id": "EP-025",
+      "method": "POST",
+      "path": "/inventory",
+      "description": "Add a new inventory item.",
+      "source_features": ["F-004"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "name", "type": "string", "required": true },
+          { "name": "quantity", "type": "decimal", "required": true },
+          { "name": "unit", "type": "string", "required": true },
+          { "name": "minimumThreshold", "type": "decimal", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ item: { id, name, quantity, unit, minimumThreshold } }" },
+        "errors": [
+          { "status": 409, "code": "ITEM_EXISTS", "message": "Inventory item with this name already exists" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "InventoryItem"
+    },
+    {
+      "id": "EP-026",
+      "method": "PATCH",
+      "path": "/inventory/:id",
+      "description": "Update inventory item details (name, unit, threshold).",
+      "source_features": ["F-004"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "name", "type": "string", "required": false },
+          { "name": "unit", "type": "string", "required": false },
+          { "name": "minimumThreshold", "type": "decimal", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ item: { id, name, quantity, unit, minimumThreshold } }" },
+        "errors": [
+          { "status": 404, "code": "ITEM_NOT_FOUND", "message": "Inventory item not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "InventoryItem"
+    },
+    {
+      "id": "EP-027",
+      "method": "POST",
+      "path": "/inventory/:id/restock",
+      "description": "Add stock to an inventory item (restock operation).",
+      "source_features": ["F-004"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "quantity", "type": "decimal", "required": true },
+          { "name": "reason", "type": "string", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ item: { id, name, quantity, unit }, movement: { id, type, quantityChange, reason } }" },
+        "errors": [
+          { "status": 404, "code": "ITEM_NOT_FOUND", "message": "Inventory item not found" }
+        ]
+      },
+      "business_rules": [
+        "F-004: Only authorized users can manually adjust stock"
+      ],
+      "related_entity": "InventoryItem"
+    },
+    {
+      "id": "EP-028",
+      "method": "POST",
+      "path": "/inventory/:id/adjust",
+      "description": "Adjust stock with mandatory reason (correction, spoilage, etc.).",
+      "source_features": ["F-004"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "quantityChange", "type": "decimal", "required": true, "description": "Positive or negative value" },
+          { "name": "reason", "type": "string", "required": true }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ item: { id, name, quantity, unit }, movement: { id, type, quantityChange, reason } }" },
+        "errors": [
+          { "status": 404, "code": "ITEM_NOT_FOUND", "message": "Inventory item not found" },
+          { "status": 422, "code": "INSUFFICIENT_STOCK", "message": "Adjustment would result in negative stock" }
+        ]
+      },
+      "business_rules": [
+        "F-004: Stock cannot go below zero",
+        "F-004: Only authorized users can manually adjust stock"
+      ],
+      "related_entity": "InventoryItem"
+    },
+    {
+      "id": "EP-029",
+      "method": "GET",
+      "path": "/tables",
+      "description": "List all tables with current status and active order info.",
+      "source_features": ["F-010"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier"],
+      "params": { "query": [], "path": [], "body": [] },
+      "response": {
+        "success": { "status": 200, "body": "{ tables: [{ id, number, name, capacity, status, activeOrderId }] }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "Table"
+    },
+    {
+      "id": "EP-030",
+      "method": "PATCH",
+      "path": "/tables/:id",
+      "description": "Update table configuration (name, capacity).",
+      "source_features": ["F-010"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "name", "type": "string", "required": false },
+          { "name": "capacity", "type": "integer", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ table: { id, number, name, capacity, status } }" },
+        "errors": [
+          { "status": 404, "code": "TABLE_NOT_FOUND", "message": "Table not found" }
+        ]
+      },
+      "business_rules": [
+        "F-010: Owner can configure total number of tables"
+      ],
+      "related_entity": "Table"
+    },
+    {
+      "id": "EP-031",
+      "method": "GET",
+      "path": "/orders",
+      "description": "List orders with filters for status, table, and date range.",
+      "source_features": ["F-001"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier"],
+      "params": {
+        "query": [
+          { "name": "status", "type": "string", "required": false, "description": "pending|cooking|ready|served|paid|cancelled|voided" },
+          { "name": "tableId", "type": "uuid", "required": false },
+          { "name": "active", "type": "boolean", "required": false, "description": "true = only non-paid/cancelled/voided" }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ orders: [{ id, orderNumber, tableId, tableNumber, waiterId, waiterName, status, subtotal, specialNotes, items[], createdAt }] }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "Order"
+    },
+    {
+      "id": "EP-032",
+      "method": "GET",
+      "path": "/orders/:id",
+      "description": "Get full order detail with all items.",
+      "source_features": ["F-001"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ order: { id, orderNumber, tableId, tableNumber, waiterId, status, subtotal, discountId, discountAmount, specialNotes, cookingStartedAt, readyAt, servedAt, items: [{ id, menuItemId, menuItemName, quantity, unitPrice, lineTotal, isAdditional }], createdAt } }" },
+        "errors": [
+          { "status": 404, "code": "ORDER_NOT_FOUND", "message": "Order not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "Order"
+    },
+    {
+      "id": "EP-033",
+      "method": "POST",
+      "path": "/orders",
+      "description": "Create a new order with items assigned to a table. Triggers stock check and sends to kitchen display.",
+      "source_features": ["F-001", "F-004"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "tableId", "type": "uuid", "required": true },
+          { "name": "items", "type": "array", "required": true, "description": "[{ menuItemId, quantity, specialNotes? }]" },
+          { "name": "specialNotes", "type": "string", "required": false },
+          { "name": "discountId", "type": "uuid", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ order: { id, orderNumber, tableId, status, subtotal, items[], createdAt }, stockWarnings?: [{ menuItem, ingredient, currentStock, required }] }" },
+        "errors": [
+          { "status": 422, "code": "EMPTY_ORDER", "message": "Order must have at least one item" },
+          { "status": 422, "code": "INSUFFICIENT_STOCK", "message": "Insufficient stock for some items" }
+        ]
+      },
+      "business_rules": [
+        "F-001: Order must have at least one menu item",
+        "F-001: Each order is linked to a specific table",
+        "F-004: Stock deduction is triggered automatically when order is confirmed",
+        "F-004: Stock cannot go below zero — system warns if insufficient",
+        "F-001: If table already has active order, return error (use add-items endpoint)"
+      ],
+      "related_entity": "Order"
+    },
+    {
+      "id": "EP-034",
+      "method": "POST",
+      "path": "/orders/:id/add-items",
+      "description": "Add additional items to an existing active order (Tambahan). Items are appended with isAdditional=true flag and sent to kitchen.",
+      "source_features": ["F-001"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "items", "type": "array", "required": true, "description": "[{ menuItemId, quantity, specialNotes? }]" }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ order: { id, orderNumber, subtotal, items[] } }" },
+        "errors": [
+          { "status": 404, "code": "ORDER_NOT_FOUND", "message": "Order not found" },
+          { "status": 422, "code": "ORDER_NOT_ACTIVE", "message": "Can only add items to active (unpaid) orders" },
+          { "status": 422, "code": "EMPTY_ITEMS", "message": "Must provide at least one item" }
+        ]
+      },
+      "business_rules": [
+        "F-001: Additional items are appended to the same order with 'Tambahan' label",
+        "F-001: Additional items are sent to kitchen as new items with same order ID",
+        "F-001: Order total recalculated automatically after adding items"
+      ],
+      "related_entity": "Order"
+    },
+    {
+      "id": "EP-035",
+      "method": "PATCH",
+      "path": "/orders/:id/status",
+      "description": "Update order status (cooking, ready, served). Follows state machine transitions. When status=ready, triggers notification to waiter.",
+      "source_features": ["F-001", "F-002"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "chef", "owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "status", "type": "enum", "required": true, "values": ["cooking", "ready", "served"] }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ order: { id, orderNumber, status, cookingStartedAt, readyAt, servedAt } }" },
+        "errors": [
+          { "status": 404, "code": "ORDER_NOT_FOUND", "message": "Order not found" },
+          { "status": 422, "code": "INVALID_TRANSITION", "message": "Invalid status transition" }
+        ]
+      },
+      "business_rules": [
+        "F-002: Chef taps to change status: pending -> cooking -> ready",
+        "F-002: When chef marks ready: notification sent to waiter/cashier POS screen immediately",
+        "F-002: Waiter taps notification to confirm served -> status changes to served"
+      ],
+      "related_entity": "Order"
+    },
+    {
+      "id": "EP-036",
+      "method": "POST",
+      "path": "/orders/:id/cancel",
+      "description": "Cancel an unpaid order. Requires reason. No cash impact.",
+      "source_features": ["F-017"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "reason", "type": "enum", "required": true, "values": ["salah_input", "customer_batal", "item_habis", "lainnya"] },
+          { "name": "notes", "type": "string", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ order: { id, status }, voidRecord: { id, voidType, voidReason } }" },
+        "errors": [
+          { "status": 404, "code": "ORDER_NOT_FOUND", "message": "Order not found" },
+          { "status": 422, "code": "ORDER_ALREADY_PAID", "message": "Cannot cancel a paid order. Use void endpoint." }
+        ]
+      },
+      "business_rules": [
+        "F-017: Cancel before payment: order is cancelled, items returned to available, no cash impact",
+        "F-017: Void reason is MANDATORY"
+      ],
+      "related_entity": "Order"
+    },
+    {
+      "id": "EP-037",
+      "method": "GET",
+      "path": "/orders/kitchen-queue",
+      "description": "Get all orders for kitchen display (pending, cooking, ready). Optimized for Kitchen Display screen.",
+      "source_features": ["F-002"],
+      "auth_required": true,
+      "roles_allowed": ["chef", "owner"],
+      "params": {
+        "query": [
+          { "name": "status", "type": "string", "required": false, "description": "pending|cooking|ready" }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ orders: [{ id, orderNumber, tableNumber, items: [{ name, quantity, specialNotes, isAdditional }], status, specialNotes, createdAt, cookingStartedAt, readyAt }], stats: { pendingCount, cookingCount, completedToday, avgCookingTime } }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-002: New orders appear at the top of the queue",
+        "F-002: Orders exceeding target time (15 min) are highlighted as late"
+      ],
+      "related_entity": "Order"
+    },
+    {
+      "id": "EP-038",
+      "method": "POST",
+      "path": "/shifts",
+      "description": "Open a new shift. Requires PIN verification first. Records opening balance and cashier.",
+      "source_features": ["F-015"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "openingBalance", "type": "decimal", "required": true }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ shift: { id, shiftNumber, cashierId, cashierName, openingBalance, startTime, status } }" },
+        "errors": [
+          { "status": 409, "code": "SHIFT_ALREADY_OPEN", "message": "Cashier already has an active shift" },
+          { "status": 422, "code": "INVALID_BALANCE", "message": "Opening balance must be a positive amount" }
+        ]
+      },
+      "business_rules": [
+        "F-015: Cashier MUST verify PIN before opening a shift",
+        "F-015: Only one active shift per cashier at a time",
+        "F-015: Opening balance is the starting cash in the register"
+      ],
+      "related_entity": "Shift"
+    },
+    {
+      "id": "EP-039",
+      "method": "GET",
+      "path": "/shifts/active",
+      "description": "Get the current active shift for the logged-in cashier.",
+      "source_features": ["F-015"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": { "query": [], "path": [], "body": [] },
+      "response": {
+        "success": { "status": 200, "body": "{ shift: { id, shiftNumber, cashierId, cashierName, openingBalance, startTime, cashSalesTotal, digitalSalesTotal, transactionCount, status } | null }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "Shift"
+    },
+    {
+      "id": "EP-040",
+      "method": "GET",
+      "path": "/shifts/:id",
+      "description": "Get full shift details including transaction summary.",
+      "source_features": ["F-015"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ shift: { id, shiftNumber, cashierId, cashierName, openingBalance, startTime, endTime, cashSalesTotal, digitalSalesTotal, totalRevenue, voidCount, voidTotal, discountTotal, transactionCount, expectedCash, actualCash, discrepancy, closingNotes, status }, transactions: [] }" },
+        "errors": [
+          { "status": 404, "code": "SHIFT_NOT_FOUND", "message": "Shift not found" }
+        ]
+      },
+      "business_rules": [],
+      "related_entity": "Shift"
+    },
+    {
+      "id": "EP-041",
+      "method": "POST",
+      "path": "/shifts/:id/close",
+      "description": "Close an active shift with cash reconciliation. One-way operation — cannot be reversed.",
+      "source_features": ["F-015"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "actualCash", "type": "decimal", "required": true },
+          { "name": "closingNotes", "type": "string", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ shift: { id, shiftNumber, status, endTime, expectedCash, actualCash, discrepancy, closingNotes } }" },
+        "errors": [
+          { "status": 404, "code": "SHIFT_NOT_FOUND", "message": "Shift not found" },
+          { "status": 422, "code": "SHIFT_NOT_OPEN", "message": "Shift is not currently open" },
+          { "status": 422, "code": "NOTES_REQUIRED", "message": "Closing notes are mandatory when discrepancy exists" }
+        ]
+      },
+      "business_rules": [
+        "F-015: Closing is a ONE-WAY session",
+        "F-015: If discrepancy exists, notes are MANDATORY",
+        "F-015: Closed shift data is immutable and logged for audit"
+      ],
+      "related_entity": "Shift"
+    },
+    {
+      "id": "EP-042",
+      "method": "GET",
+      "path": "/shifts",
+      "description": "List all shifts with summary (for owner audit view).",
+      "source_features": ["F-015"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [
+          { "name": "cashierId", "type": "uuid", "required": false },
+          { "name": "status", "type": "string", "required": false },
+          { "name": "dateFrom", "type": "string", "required": false },
+          { "name": "dateTo", "type": "string", "required": false }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ shifts: [{ id, shiftNumber, cashierName, startTime, endTime, totalRevenue, transactionCount, discrepancy, status }] }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-015: Owner can view all shift history and discrepancy reports"
+      ],
+      "related_entity": "Shift"
+    },
+    {
+      "id": "EP-043",
+      "method": "POST",
+      "path": "/transactions",
+      "description": "Process a payment and create a transaction. Updates order status to paid, table to available, and records full PPN breakdown.",
+      "source_features": ["F-003", "F-016", "F-015"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "orderId", "type": "uuid", "required": true },
+          { "name": "paymentMethod", "type": "string", "required": true, "description": "Tunai | QRIS | GoPay | OVO | Dana | ShopeePay | Transfer BCA etc." },
+          { "name": "amountPaid", "type": "decimal", "required": true },
+          { "name": "digitalPaymentRef", "type": "string", "required": false },
+          { "name": "transferProof", "type": "file", "required": false },
+          { "name": "discountId", "type": "uuid", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ transaction: { id, transactionNumber, orderId, shiftId, subtotal, discountName, discountAmount, subtotalAfterDiscount, ppnRate, ppnAmount, grandTotal, paymentMethod, amountPaid, changeAmount, createdAt } }" },
+        "errors": [
+          { "status": 404, "code": "ORDER_NOT_FOUND", "message": "Order not found" },
+          { "status": 422, "code": "INSUFFICIENT_PAYMENT", "message": "Amount paid is less than grand total" },
+          { "status": 422, "code": "NO_ACTIVE_SHIFT", "message": "Must have an active shift to process payment" },
+          { "status": 422, "code": "ORDER_NOT_PAYABLE", "message": "Order is not in a payable state" }
+        ]
+      },
+      "business_rules": [
+        "F-003: Payment cannot be processed if amount paid is less than grand total",
+        "F-003: Transaction stores SPECIFIC payment method name",
+        "F-016: PPN rate pulled from system settings",
+        "F-018: Discount applied before PPN: (Subtotal - Discount) x PPN rate",
+        "F-003: After successful payment, order status set to paid, table becomes available",
+        "F-015: Transaction tracked under active shift"
+      ],
+      "related_entity": "Transaction"
+    },
+    {
+      "id": "EP-044",
+      "method": "GET",
+      "path": "/transactions",
+      "description": "List transactions with comprehensive filters for Transaction History screen.",
+      "source_features": ["F-011"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier"],
+      "params": {
+        "query": [
+          { "name": "dateFrom", "type": "string", "required": false },
+          { "name": "dateTo", "type": "string", "required": false },
+          { "name": "search", "type": "string", "required": false, "description": "Search by transaction ID" },
+          { "name": "cashierId", "type": "uuid", "required": false },
+          { "name": "shiftId", "type": "uuid", "required": false },
+          { "name": "paymentMethod", "type": "string", "required": false },
+          { "name": "totalMin", "type": "decimal", "required": false },
+          { "name": "totalMax", "type": "decimal", "required": false }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ transactions: [{ id, transactionNumber, orderId, tableNumber, shiftId, cashierName, subtotal, ppnAmount, grandTotal, paymentMethod, isVoided, createdAt }], summary: { count, totalRevenue, cashTotal, digitalTotal } }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-011: Transaction data cannot be deleted by non-owner users",
+        "F-011: All filters are combinable"
+      ],
+      "related_entity": "Transaction"
+    },
+    {
+      "id": "EP-045",
+      "method": "GET",
+      "path": "/transactions/:id",
+      "description": "Get full transaction detail including items, PPN breakdown, and payment info.",
+      "source_features": ["F-011", "F-003"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ transaction: { id, transactionNumber, orderId, orderNumber, tableNumber, shiftId, shiftNumber, cashierName, items: [{ name, quantity, unitPrice, lineTotal }], subtotal, discountName, discountAmount, subtotalAfterDiscount, ppnRate, ppnAmount, grandTotal, paymentMethod, digitalPaymentRef, transferProofUrl, amountPaid, changeAmount, isVoided, createdAt } }" },
+        "errors": [
+          { "status": 404, "code": "TRANSACTION_NOT_FOUND", "message": "Transaction not found" }
+        ]
+      },
+      "business_rules": [
+        "F-003: Receipt includes itemized list, subtotal, PPN breakdown, and grand total",
+        "F-003: Any past transaction receipt can be reprinted from Transaction History"
+      ],
+      "related_entity": "Transaction"
+    },
+    {
+      "id": "EP-046",
+      "method": "POST",
+      "path": "/transactions/:id/void",
+      "description": "Void a paid transaction. Requires PIN verification. Creates immutable VoidRecord and adjusts shift expected cash.",
+      "source_features": ["F-017"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "voidType", "type": "enum", "required": true, "values": ["full_void", "partial_void"] },
+          { "name": "voidReason", "type": "enum", "required": true, "values": ["salah_input", "customer_batal", "item_habis", "lainnya"] },
+          { "name": "voidNotes", "type": "string", "required": false },
+          { "name": "voidItems", "type": "array", "required": false, "description": "For partial_void: [{ orderItemId, quantity }]" }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ voidRecord: { id, voidNumber, voidType, voidReason, voidAmount }, transaction: { id, isVoided }, shift: { expectedCash } }" },
+        "errors": [
+          { "status": 404, "code": "TRANSACTION_NOT_FOUND", "message": "Transaction not found" },
+          { "status": 422, "code": "ALREADY_VOIDED", "message": "Transaction has already been voided" },
+          { "status": 422, "code": "REASON_REQUIRED", "message": "Void reason is mandatory" }
+        ]
+      },
+      "business_rules": [
+        "F-017: PIN verification required before any void operation",
+        "F-017: Void reason is MANDATORY",
+        "F-017: All voids are logged immutably for audit trail",
+        "F-017: Expected cash formula updated: opening + cash_sales - cash_refunds_from_voids",
+        "F-017: Voided transactions appear in shift closing summary"
+      ],
+      "related_entity": "VoidRecord"
+    },
+    {
+      "id": "EP-047",
+      "method": "GET",
+      "path": "/transactions/export",
+      "description": "Export filtered transactions as Excel (.xlsx) file.",
+      "source_features": ["F-013"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [
+          { "name": "dateFrom", "type": "string", "required": false },
+          { "name": "dateTo", "type": "string", "required": false },
+          { "name": "cashierId", "type": "uuid", "required": false },
+          { "name": "shiftId", "type": "uuid", "required": false },
+          { "name": "paymentMethod", "type": "string", "required": false }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "Binary .xlsx file download" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-013: Export respects currently active filters",
+        "F-013: Excel file includes header row and formatted data"
+      ],
+      "related_entity": "Transaction"
+    },
+    {
+      "id": "EP-048",
+      "method": "GET",
+      "path": "/discounts",
+      "description": "List all discount/promo rules with active status.",
+      "source_features": ["F-018"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier"],
+      "params": {
+        "query": [
+          { "name": "active", "type": "boolean", "required": false }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ discounts: [{ id, name, type, value, appliedTo, isActive }] }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-018: Active promos are displayed as banner on order creation screen"
+      ],
+      "related_entity": "Discount"
+    },
+    {
+      "id": "EP-049",
+      "method": "POST",
+      "path": "/discounts",
+      "description": "Create a new discount/promo rule.",
+      "source_features": ["F-018"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "name", "type": "string", "required": true },
+          { "name": "type", "type": "enum", "required": true, "values": ["percentage", "fixed_amount"] },
+          { "name": "value", "type": "decimal", "required": true },
+          { "name": "appliedTo", "type": "enum", "required": false, "values": ["whole_order", "specific_items"], "default": "whole_order" },
+          { "name": "isActive", "type": "boolean", "required": false, "default": true }
+        ]
+      },
+      "response": {
+        "success": { "status": 201, "body": "{ discount: { id, name, type, value, appliedTo, isActive } }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-018: Owner creates and manages discount/promo options"
+      ],
+      "related_entity": "Discount"
+    },
+    {
+      "id": "EP-050",
+      "method": "PATCH",
+      "path": "/discounts/:id",
+      "description": "Update a discount rule (name, type, value, active status).",
+      "source_features": ["F-018"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "name", "type": "string", "required": false },
+          { "name": "type", "type": "enum", "required": false },
+          { "name": "value", "type": "decimal", "required": false },
+          { "name": "appliedTo", "type": "enum", "required": false },
+          { "name": "isActive", "type": "boolean", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ discount: { id, name, type, value, appliedTo, isActive } }" },
+        "errors": [
+          { "status": 404, "code": "DISCOUNT_NOT_FOUND", "message": "Discount not found" }
+        ]
+      },
+      "business_rules": [
+        "F-018: Owner can activate/deactivate discounts anytime"
+      ],
+      "related_entity": "Discount"
+    },
+    {
+      "id": "EP-051",
+      "method": "GET",
+      "path": "/settings",
+      "description": "Get current POS system settings (singleton).",
+      "source_features": ["F-016"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier", "chef"],
+      "params": { "query": [], "path": [], "body": [] },
+      "response": {
+        "success": { "status": 200, "body": "{ settings: { ppnEnabled, ppnRate, restaurantName, restaurantAddress, receiptFooter, restaurantLogoUrl, showPpnOnReceipt } }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "Settings"
+    },
+    {
+      "id": "EP-052",
+      "method": "PATCH",
+      "path": "/settings",
+      "description": "Update POS system settings.",
+      "source_features": ["F-016"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [],
+        "body": [
+          { "name": "ppnEnabled", "type": "boolean", "required": false },
+          { "name": "ppnRate", "type": "decimal", "required": false },
+          { "name": "restaurantName", "type": "string", "required": false },
+          { "name": "restaurantAddress", "type": "string", "required": false },
+          { "name": "receiptFooter", "type": "string", "required": false },
+          { "name": "restaurantLogo", "type": "file", "required": false },
+          { "name": "showPpnOnReceipt", "type": "boolean", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ settings: { ppnEnabled, ppnRate, restaurantName, restaurantAddress, receiptFooter, restaurantLogoUrl, showPpnOnReceipt } }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-016: PPN rate is configurable by owner",
+        "F-016: Changes to PPN rate apply to new transactions only, not retroactively"
+      ],
+      "related_entity": "Settings"
+    },
+    {
+      "id": "EP-053",
+      "method": "GET",
+      "path": "/payment-methods",
+      "description": "List all payment method configurations with enabled status.",
+      "source_features": ["F-003", "F-016"],
+      "auth_required": true,
+      "roles_allowed": ["owner", "waiter-cashier"],
+      "params": {
+        "query": [
+          { "name": "enabled", "type": "boolean", "required": false }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ methods: [{ id, methodType, providerName, isEnabled, qrImageUrl, bankName, bankAccountNumber, bankAccountHolder }] }" },
+        "errors": []
+      },
+      "business_rules": [],
+      "related_entity": "PaymentMethodConfig"
+    },
+    {
+      "id": "EP-054",
+      "method": "PATCH",
+      "path": "/payment-methods/:id",
+      "description": "Update payment method config (enable/disable, upload QR, update bank info).",
+      "source_features": ["F-016"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": [
+          { "name": "isEnabled", "type": "boolean", "required": false },
+          { "name": "qrImage", "type": "file", "required": false },
+          { "name": "bankName", "type": "string", "required": false },
+          { "name": "bankAccountNumber", "type": "string", "required": false },
+          { "name": "bankAccountHolder", "type": "string", "required": false }
+        ]
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ method: { id, methodType, providerName, isEnabled, qrImageUrl, bankName, bankAccountNumber, bankAccountHolder } }" },
+        "errors": [
+          { "status": 404, "code": "METHOD_NOT_FOUND", "message": "Payment method config not found" }
+        ]
+      },
+      "business_rules": [
+        "F-003: QRIS shows static QR code image uploaded by owner in settings",
+        "F-003: E-Wallet shows QR code per specific provider"
+      ],
+      "related_entity": "PaymentMethodConfig"
+    },
+    {
+      "id": "EP-055",
+      "method": "GET",
+      "path": "/dashboard/summary",
+      "description": "Get dashboard summary data: KPIs, revenue, order counts, top items, payment breakdown.",
+      "source_features": ["F-007"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": {
+        "query": [
+          { "name": "dateFrom", "type": "string", "required": false },
+          { "name": "dateTo", "type": "string", "required": false },
+          { "name": "range", "type": "string", "required": false, "description": "today | this_week | this_month" }
+        ],
+        "path": [],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ kpi: { totalRevenue, totalRevenueChange, transactionCount, avgOrderValue, cashTotal, digitalTotal, voidCount, voidTotal, discountTotal }, topItems: [{ name, quantitySold, revenue }], paymentBreakdown: [{ method, count, total, percentage }], peakHours: [{ hour, count }], recentShifts: [{ id, cashierName, date, duration, transactionCount, revenue, discrepancy, status }] }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-007: Report data updates in real-time as transactions are completed",
+        "F-007: Only completed (paid) orders are counted in revenue"
+      ],
+      "related_entity": "Transaction"
+    },
+    {
+      "id": "EP-056",
+      "method": "GET",
+      "path": "/dashboard/low-stock",
+      "description": "Get inventory items below minimum threshold for dashboard widget.",
+      "source_features": ["F-012"],
+      "auth_required": true,
+      "roles_allowed": ["owner"],
+      "params": { "query": [], "path": [], "body": [] },
+      "response": {
+        "success": { "status": 200, "body": "{ items: [{ id, name, quantity, unit, minimumThreshold, status }], count: number }" },
+        "errors": []
+      },
+      "business_rules": [
+        "F-012: System shows a warning badge when any item is below threshold"
+      ],
+      "related_entity": "InventoryItem"
+    },
+    {
+      "id": "EP-057",
+      "method": "POST",
+      "path": "/receipts/:transactionId/print",
+      "description": "Generate and send receipt to thermal printer for a transaction.",
+      "source_features": ["F-003"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "transactionId", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ printed: true, receiptData: {} }" },
+        "errors": [
+          { "status": 404, "code": "TRANSACTION_NOT_FOUND", "message": "Transaction not found" },
+          { "status": 503, "code": "PRINTER_UNAVAILABLE", "message": "Printer not connected or unavailable" }
+        ]
+      },
+      "business_rules": [
+        "F-003: Receipt includes itemized list, subtotal, PPN breakdown, and grand total",
+        "F-003: Any past transaction receipt can be reprinted from Transaction History"
+      ],
+      "related_entity": "Transaction"
+    },
+    {
+      "id": "EP-058",
+      "method": "POST",
+      "path": "/shifts/:id/print-report",
+      "description": "Print detailed transaction report for a shift (line-by-line for cash tracing).",
+      "source_features": ["F-015"],
+      "auth_required": true,
+      "roles_allowed": ["waiter-cashier", "owner"],
+      "params": {
+        "query": [],
+        "path": [{ "name": "id", "type": "uuid", "required": true }],
+        "body": []
+      },
+      "response": {
+        "success": { "status": 200, "body": "{ printed: true }" },
+        "errors": [
+          { "status": 404, "code": "SHIFT_NOT_FOUND", "message": "Shift not found" },
+          { "status": 503, "code": "PRINTER_UNAVAILABLE", "message": "Printer not connected" }
+        ]
+      },
+      "business_rules": [
+        "F-015: Cashier can print detailed line-by-line transaction report during closing"
+      ],
+      "related_entity": "Shift"
+    }
+  ],
+  "decisions_requiring_approval": [
+    {
+      "id": "D-010",
+      "title": "Payment method stored as string vs enum",
+      "description": "Transaction.paymentMethod stores the specific payment provider name as a free-form string (e.g., 'GoPay', 'Transfer BCA') rather than a predefined enum. This allows flexibility for the owner to add new payment methods without code changes. Trade-off: no strict validation, but matches F-003 requirement for specific method names.",
+      "options": [
+        { "id": "A", "description": "Free-form string (recommended, flexible for new providers)" },
+        { "id": "B", "description": "Strict enum (safer but requires code change for new providers)" }
+      ],
+      "default": "A",
+      "impact": "api_design"
+    },
+    {
+      "id": "D-011",
+      "title": "Offline receipt printing strategy",
+      "description": "Receipt printing operates locally via Bluetooth/USB thermal printer. The print endpoint (EP-057) generates receipt data locally and sends to printer. No server-side rendering needed. Decision: should the receipt template be stored server-side or embedded in the client?",
+      "options": [
+        { "id": "A", "description": "Client-side template with receipt data from API (recommended for offline-first)" },
+        { "id": "B", "description": "Server-side PDF/image generation then send to printer" }
+      ],
+      "default": "A",
+      "impact": "architecture"
+    }
+  ],
+  "summary": {
+    "total_endpoints": 58,
+    "by_method": {
+      "GET": 24,
+      "POST": 19,
+      "PATCH": 11,
+      "PUT": 1,
+      "DELETE": 3
+    },
+    "by_entity": {
+      "User": 6,
+      "UserPermission": 1,
+      "Category": 4,
+      "MenuItem": 5,
+      "Recipe": 6,
+      "InventoryItem": 6,
+      "Table": 2,
+      "Order": 7,
+      "Shift": 6,
+      "Transaction": 6,
+      "VoidRecord": 1,
+      "Discount": 3,
+      "Settings": 2,
+      "PaymentMethodConfig": 2
+    },
+    "decisions_pending": 2
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "project_name": "pos-restoran-umkm-logia",
+  "display_name": "POS Restoran UMKM Logia",
+  "app_type": "offline-first",
+  "complexity_tier": "complex",
+  "has_prototype": true,
+  "has_prototype_status": true,
+  "counts": {
+    "features_must": 12,
+    "features_should": 5,
+    "features_could": 1,
+    "features_wont": 2,
+    "roles": 3,
+    "screens": 17,
+    "flows": 10,
+    "components": 36,
+    "entity_candidates": 13
+  },
+  "source_paths": {
+    "index": ".ba/index.json",
+    "features": ".ba/requirements/features.json",
+    "roles": ".ba/requirements/roles.json",
+    "nfr": ".ba/requirements/nfr.json",
+    "screens": ".ba/design/screens.json",
+    "components": ".ba/design/components.json",
+    "flows": ".ba/design/flows.json",
+    "constraints": ".ba/discovery/constraints.json",
+    "traceability": ".ba/validation/traceability.json",
+    "problem": ".ba/discovery/problem.json",
+    "layout": ".ba/design/layout.json",
+    "style": ".ba/design/style.json",
+    "prototype": "prototype/index.html",
+    "prototype_status": ".claude/status/prototype-status.json"
+  },
+  "unavailable_sources": []
+}

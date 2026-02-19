@@ -1,0 +1,79 @@
+{
+  "version": "1.0",
+  "status": "approved",
+  "timestamp": "2026-02-19T00:05:00.000Z",
+  "approval_ref": ".claude/approval/approval-response.json",
+  "entities": {
+    "count": 18,
+    "names": ["User", "UserPermission", "Category", "MenuItem", "Recipe", "RecipeIngredient", "RecipeStep", "InventoryItem", "StockMovement", "Table", "Order", "OrderItem", "Shift", "Transaction", "VoidRecord", "Discount", "Settings", "PaymentMethodConfig"],
+    "source": ".claude/proposal/entities.json",
+    "standard": 17,
+    "singleton": 1,
+    "total_fields": 156,
+    "relationships": 28
+  },
+  "api_design": {
+    "total_endpoints": 58,
+    "by_method": { "GET": 24, "POST": 19, "PATCH": 11, "PUT": 1, "DELETE": 3 },
+    "storage_strategy": "IndexedDB (primary, offline-first) + PostgreSQL (sync server)",
+    "auth_type": "local_auth",
+    "source": ".claude/proposal/api-design.json"
+  },
+  "tech_stack": {
+    "frontend_framework": "React 18",
+    "language": "TypeScript 5.x",
+    "styling": "Tailwind CSS 3",
+    "state_management": "Zustand 4.x",
+    "routing": "React Router v6",
+    "client_database": "Dexie 4.x (IndexedDB)",
+    "backend_framework": "Express.js 4",
+    "server_database": "PostgreSQL 16.x + Prisma 5.x",
+    "auth": "JWT + bcrypt (local-first)",
+    "bundler": "Vite 5.x",
+    "testing": "Vitest + React Testing Library + Supertest + Playwright",
+    "source": ".claude/proposal/tech-stack.json"
+  },
+  "architecture": {
+    "pattern": "offline-first-pwa",
+    "app_type": "offline-first",
+    "complexity_tier": "complex",
+    "interfaces": 4,
+    "screens": 17,
+    "routes": 18,
+    "layouts": ["DashboardLayout", "PosLayout", "KitchenLayout", "AdminLayout"],
+    "route_guards": ["AuthGuard", "RoleGuard", "PinGateGuard", "ShiftGuard"],
+    "zustand_stores": ["authStore", "orderStore", "shiftStore", "uiStore"],
+    "services": ["authService", "orderService", "paymentService", "inventoryService", "shiftService", "syncService", "printService", "exportService"],
+    "source": ".claude/proposal/architecture.json"
+  },
+  "features": {
+    "must_have": 12,
+    "should_have": 5,
+    "could_have": 1,
+    "wont_have": 2,
+    "total": 20,
+    "must_ids": ["F-001", "F-002", "F-003", "F-004", "F-005", "F-006", "F-007", "F-008", "F-009", "F-015", "F-016", "F-017"],
+    "should_ids": ["F-010", "F-011", "F-012", "F-013", "F-018"],
+    "could_ids": ["F-014"],
+    "source": ".ba/requirements/features.json"
+  },
+  "decisions_approved": [
+    { "id": "D-001", "choice": "A", "title": "OrderItem denormalized menuItemName" },
+    { "id": "D-002", "choice": "A", "title": "Transaction snapshots PPN rate" },
+    { "id": "D-003", "choice": "A", "title": "PaymentMethodConfig as separate entity" },
+    { "id": "D-004", "choice": "A", "title": "Recipe decomposition into separate entities" },
+    { "id": "D-005", "choice": "A", "title": "Table status stored with activeOrderId" },
+    { "id": "D-010", "choice": "A", "title": "Payment method as free-form string" },
+    { "id": "D-011", "choice": "A", "title": "Client-side receipt template" },
+    { "id": "D-050", "choice": "React 18", "title": "Frontend framework" },
+    { "id": "D-051", "choice": "Zustand", "title": "State management" },
+    { "id": "D-052", "choice": "IndexedDB + PostgreSQL", "title": "Dual database" },
+    { "id": "D-053", "choice": "Local-first JWT + bcrypt", "title": "Offline auth" },
+    { "id": "D-054", "choice": "PWA", "title": "App deployment type" },
+    { "id": "D-060", "choice": "Nested layout routing", "title": "Routing architecture" },
+    { "id": "D-061", "choice": "Device-local signing secret", "title": "Offline JWT signing" },
+    { "id": "D-062", "choice": "Last-write-wins", "title": "Sync conflict resolution" },
+    { "id": "D-063", "choice": "Standalone no-nav page", "title": "Close Shift isolation" }
+  ],
+  "modifications_applied": []
+}

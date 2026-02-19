@@ -1,0 +1,292 @@
+{
+  "version": "1.0",
+  "frontend": {
+    "framework": {
+      "choice": "React 18",
+      "version": "18.x",
+      "source": "default",
+      "rationale": "React 18 is the default stack choice. No override signals detected (no Vue/Angular in constraints, screens < 20 so no Next.js needed). React's component model and ecosystem are well-suited for this tablet-first POS with 17 screens across 4 interfaces.",
+      "requires_approval": true
+    },
+    "language": {
+      "choice": "TypeScript",
+      "version": "5.x",
+      "source": "default",
+      "rationale": "TypeScript provides type safety critical for a complex POS system with 13 entities, multiple interfaces, and financial calculations (PPN, payments, reconciliation).",
+      "requires_approval": false
+    },
+    "styling": {
+      "choice": "Tailwind CSS 3",
+      "version": "3.x",
+      "source": "default",
+      "rationale": "Tailwind's utility-first approach enables rapid UI development with consistent spacing, colors, and responsive design. Dark theme from style.json maps directly to Tailwind config. Tablet-first responsive breakpoints are straightforward.",
+      "requires_approval": false
+    },
+    "state_management": {
+      "choice": "Zustand",
+      "version": "4.x",
+      "source": "override:nfr",
+      "rationale": "Override triggered: 13 entity candidates (> 12 threshold) plus real-time cross-interface state requirements (kitchen-ready notifications shared between S-006 and S-002, shift status shared across POS screens). Zustand provides lightweight reactive stores without Redux boilerplate, ideal for real-time POS state synchronization across interfaces.",
+      "requires_approval": true
+    },
+    "routing": {
+      "choice": "React Router v6",
+      "version": "6.x",
+      "source": "default",
+      "rationale": "Standard routing solution for React SPAs. Supports nested layouts needed for 4 distinct interfaces (dashboard-hub, waiter-cashier-ui with bottom-tabs, kitchen-display fullscreen, admin-panel with sidebar).",
+      "requires_approval": false
+    },
+    "http_client": {
+      "choice": "Axios",
+      "version": "1.x",
+      "source": "default",
+      "rationale": "Axios provides request/response interceptors useful for JWT token attachment, offline request queueing, and retry logic for sync operations.",
+      "requires_approval": false
+    },
+    "packages": [
+      {
+        "name": "dexie",
+        "version": "4.x",
+        "purpose": "IndexedDB wrapper for offline-first local database on client device",
+        "source": "override:nfr",
+        "rationale": "NFR requires full offline functionality. Dexie provides a clean API over IndexedDB for structured data storage (orders, menu, inventory, transactions) that persists across app restarts. Supports reactive queries for real-time UI updates."
+      },
+      {
+        "name": "dexie-react-hooks",
+        "version": "1.x",
+        "purpose": "React hooks integration for Dexie live queries",
+        "source": "override:nfr",
+        "rationale": "Enables reactive data binding between IndexedDB and React components, ensuring UI auto-updates when local data changes."
+      },
+      {
+        "name": "workbox-webpack-plugin",
+        "version": "7.x",
+        "purpose": "Service worker generation for PWA offline support",
+        "source": "override:nfr",
+        "rationale": "NFR reliability requires offline-first architecture. Workbox provides precaching of app shell and runtime caching strategies for full offline capability."
+      },
+      {
+        "name": "vite-plugin-pwa",
+        "version": "0.x",
+        "purpose": "Vite integration for PWA manifest and service worker",
+        "source": "override:nfr",
+        "rationale": "Primary device is tablet, offline capability required. PWA enables installable app experience on Android tablets without app store deployment. Integrates Workbox with Vite build pipeline."
+      },
+      {
+        "name": "lucide-react",
+        "version": "0.x",
+        "purpose": "Icon library matching layout.json icon references",
+        "source": "default",
+        "rationale": "Layout.json references Lucide-style icon names (bar-chart-2, utensils, package, etc.). Lightweight tree-shakeable icon set."
+      },
+      {
+        "name": "recharts",
+        "version": "2.x",
+        "purpose": "Chart library for admin dashboard (S-008) revenue charts, heatmaps, donut charts",
+        "source": "default",
+        "rationale": "S-008 requires revenue line/bar charts, peak hours heatmap, and payment method donut chart. Recharts is React-native and lightweight."
+      },
+      {
+        "name": "date-fns",
+        "version": "3.x",
+        "purpose": "Date manipulation for shift timestamps, elapsed timers, report filtering",
+        "source": "default",
+        "rationale": "Used across multiple features: elapsed timer in kitchen (F-002), shift duration (F-015), date range filtering in reports (F-007, F-011). Tree-shakeable alternative to moment.js."
+      },
+      {
+        "name": "xlsx",
+        "version": "0.x",
+        "purpose": "Excel export for transaction history (F-013)",
+        "source": "default",
+        "rationale": "F-013 requires exporting filtered transaction data to .xlsx format. SheetJS/xlsx handles Excel generation client-side without server dependency."
+      },
+      {
+        "name": "react-hot-toast",
+        "version": "2.x",
+        "purpose": "Toast notifications for kitchen-ready alerts, payment success, errors",
+        "source": "default",
+        "rationale": "Multiple features require toast-style notifications: kitchen-ready notifications (F-002), payment success (F-003), low stock alerts (F-012), PIN verification feedback."
+      }
+    ]
+  },
+  "backend": {
+    "framework": {
+      "choice": "Express.js 4",
+      "version": "4.x",
+      "source": "default",
+      "rationale": "Default choice maintained. Concurrent users is only 5 (well below 1000 Fastify threshold). No WebSocket requirement (real-time sync is local-first via IndexedDB + Zustand). No complex auth patterns requiring NestJS. Express is lightweight and sufficient for cloud sync API.",
+      "requires_approval": true
+    },
+    "language": {
+      "choice": "TypeScript",
+      "version": "5.x",
+      "source": "default",
+      "rationale": "Shared TypeScript across frontend and backend enables shared type definitions for entities, API contracts, and validation schemas.",
+      "requires_approval": false
+    },
+    "database": {
+      "choice": "PostgreSQL + IndexedDB (client)",
+      "version": "16.x (PostgreSQL)",
+      "source": "override:nfr",
+      "rationale": "Override triggered: offline-first architecture requires dual-database strategy. IndexedDB (via Dexie) on client for all local operations (orders, payments, inventory, menu). PostgreSQL on server for cloud backup, sync, and multi-device data consolidation. All core features work entirely from IndexedDB; PostgreSQL is for sync-when-online only.",
+      "requires_approval": true
+    },
+    "orm": {
+      "choice": "Prisma",
+      "version": "5.x",
+      "source": "default",
+      "rationale": "Prisma provides type-safe database access, schema-as-code migrations, and excellent TypeScript integration for the PostgreSQL sync server.",
+      "requires_approval": false
+    },
+    "auth": {
+      "choice": "JWT + bcrypt (local-first)",
+      "version": "jsonwebtoken 9.x, bcrypt 5.x",
+      "source": "override:nfr",
+      "rationale": "NFR specifies 'local authentication, no internet required'. Auth must work entirely offline. JWT tokens generated and validated locally. User credentials (hashed with bcrypt) stored in IndexedDB. Server-side JWT used only for cloud sync API authentication when online.",
+      "requires_approval": true
+    },
+    "validation": {
+      "choice": "Zod",
+      "version": "3.x",
+      "source": "default",
+      "rationale": "Zod provides runtime validation with TypeScript type inference. Used for API request validation on server and form validation on client. Single validation library shared across stack.",
+      "requires_approval": false
+    },
+    "packages": [
+      {
+        "name": "cors",
+        "version": "2.x",
+        "purpose": "CORS middleware for sync API",
+        "source": "default"
+      },
+      {
+        "name": "helmet",
+        "version": "7.x",
+        "purpose": "Security headers for sync API",
+        "source": "default"
+      },
+      {
+        "name": "uuid",
+        "version": "9.x",
+        "purpose": "Generate UUIDs for offline-created records (orders, transactions, shifts) to avoid ID conflicts during sync",
+        "source": "override:nfr",
+        "rationale": "Offline-first requires client-generated IDs that are globally unique to prevent conflicts when multiple devices sync."
+      }
+    ]
+  },
+  "testing": {
+    "unit": {
+      "choice": "Vitest",
+      "version": "1.x",
+      "source": "default",
+      "rationale": "Vitest is the native testing framework for Vite projects. Faster than Jest for Vite-based builds, compatible API, and first-class TypeScript support.",
+      "requires_approval": false
+    },
+    "component": {
+      "choice": "React Testing Library",
+      "version": "14.x",
+      "source": "default",
+      "rationale": "Standard component testing library for React. Tests user interactions rather than implementation details.",
+      "requires_approval": false
+    },
+    "api": {
+      "choice": "Supertest",
+      "version": "6.x",
+      "source": "default",
+      "rationale": "HTTP assertion library for testing Express.js sync API endpoints.",
+      "requires_approval": false
+    },
+    "e2e": {
+      "choice": "Playwright",
+      "version": "1.x",
+      "source": "default",
+      "rationale": "Cross-browser E2E testing. Supports mobile viewport testing critical for tablet-first POS validation. Can test PWA offline scenarios.",
+      "requires_approval": false
+    }
+  },
+  "dev_tools": {
+    "bundler": {
+      "choice": "Vite",
+      "version": "5.x",
+      "source": "default",
+      "rationale": "Fast dev server with HMR, optimized production builds, and native TypeScript support. Integrates with vite-plugin-pwa for service worker generation.",
+      "requires_approval": false
+    },
+    "linter": {
+      "choice": "ESLint",
+      "version": "9.x",
+      "source": "default",
+      "rationale": "Standard JavaScript/TypeScript linter with React plugin for consistent code quality.",
+      "requires_approval": false
+    },
+    "formatter": {
+      "choice": "Prettier",
+      "version": "3.x",
+      "source": "default",
+      "rationale": "Opinionated code formatter ensuring consistent style across team contributions.",
+      "requires_approval": false
+    }
+  },
+  "decisions_requiring_approval": [
+    {
+      "id": "D-050",
+      "category": "frontend_framework",
+      "choice": "React 18",
+      "alternatives": ["Vue 3", "Angular 17"],
+      "rationale": "Default stack. No override signals from constraints or NFR. React ecosystem has strongest offline/PWA tooling.",
+      "impact": "Determines entire frontend architecture, component library options, and developer requirements."
+    },
+    {
+      "id": "D-051",
+      "category": "state_management",
+      "choice": "Zustand (override from React Context)",
+      "alternatives": ["React Context + useReducer", "Redux Toolkit"],
+      "rationale": "13 entities (> 12 threshold) + real-time cross-interface state (kitchen notifications, shift status) triggered override. Zustand is lighter than Redux Toolkit while providing the reactivity needed.",
+      "impact": "Affects how state flows between 4 interfaces (dashboard, waiter-cashier, kitchen, admin). Critical for kitchen-to-waiter notification system."
+    },
+    {
+      "id": "D-052",
+      "category": "database",
+      "choice": "PostgreSQL (server) + IndexedDB via Dexie (client)",
+      "alternatives": ["SQLite (client) + PostgreSQL (server)", "Firebase/Supabase BaaS"],
+      "rationale": "Offline-first for Indonesian UMKM with unstable internet. IndexedDB is browser-native and requires no additional runtime (unlike SQLite which needs WASM). Dexie provides excellent querying. PostgreSQL for cloud sync when online.",
+      "impact": "Core architectural decision. All features must work from IndexedDB first. Sync layer is additive, not required for core operation."
+    },
+    {
+      "id": "D-053",
+      "category": "auth",
+      "choice": "Local-first JWT + bcrypt (offline-capable auth)",
+      "alternatives": ["Server-only JWT", "Session-based auth"],
+      "rationale": "NFR explicitly states 'local authentication, no internet required'. Users must be able to log in and operate without any network connection. Credentials stored locally (hashed), tokens generated locally.",
+      "impact": "Auth system works entirely offline. Security considerations: local credential storage must be properly secured in IndexedDB."
+    },
+    {
+      "id": "D-054",
+      "category": "offline_strategy",
+      "choice": "PWA with Workbox + IndexedDB + Background Sync",
+      "alternatives": ["Native mobile app (React Native)", "Electron desktop app"],
+      "rationale": "NFR requires offline-first on tablets/smartphones. PWA provides: installable app without app store, full offline via service worker, IndexedDB for data, and runs on mid-range Android devices. Lower development cost than native while meeting all offline requirements.",
+      "impact": "App deployed as PWA, installable on tablets. No app store needed. All features available offline. Cloud sync is background process when connectivity available."
+    }
+  ],
+  "summary": {
+    "architecture_type": "offline-first PWA",
+    "primary_language": "TypeScript (full-stack)",
+    "client_database": "IndexedDB via Dexie.js",
+    "server_database": "PostgreSQL via Prisma",
+    "key_overrides": [
+      "State management: Zustand (override from Context due to 13 entities + real-time cross-interface needs)",
+      "Database: Dual-database strategy (IndexedDB client + PostgreSQL server) for offline-first",
+      "Auth: Local-first JWT (override due to no-internet authentication requirement)",
+      "PWA: Added Workbox + vite-plugin-pwa (override due to offline-first + tablet primary device)",
+      "Testing: Vitest instead of Jest (native Vite integration)"
+    ],
+    "integration_packages": [
+      "xlsx for Excel export (F-013)",
+      "recharts for dashboard charts (F-007/S-008)",
+      "lucide-react for icons (matching layout.json)",
+      "uuid for offline-safe ID generation"
+    ],
+    "hardware_integration_note": "Thermal receipt printer (F-003) will use Web Bluetooth API or USB/Serial Web API for browser-based printing. Exact integration approach to be determined during implementation based on printer model."
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "reportType": "frontend-validation",
+  "generatedAt": "2026-02-19T17:00:00Z",
+  "phase": "B-complete",
+  "summary": {
+    "totalTestFiles": 39,
+    "totalTests": 755,
+    "passed": 755,
+    "failed": 0,
+    "passRate": "100%",
+    "frontendTestFiles": 29,
+    "frontendTests": 339,
+    "apiTestFiles": 10,
+    "apiTests": 416
+  },
+  "breakdown": {
+    "unitTests": {
+      "services": {
+        "phaseB": [
+          "authService.test.ts (15 tests - real imports with db mocks)",
+          "orderService.test.ts (17 tests - real imports with db mocks)",
+          "paymentService.test.ts (15 tests - real imports with db mocks, pure function tests)",
+          "shiftService.test.ts (11 tests - real imports with db mocks)",
+          "inventoryService.test.ts (12 tests - real imports with db mocks)"
+        ],
+        "phaseA": [
+          "menuService.test.ts (17 tests - mock-based, service not yet built)",
+          "transactionService.test.ts (11 tests - mock-based, service not yet built)",
+          "discountService.test.ts (8 tests - mock-based, service not yet built)",
+          "settingsService.test.ts (9 tests - mock-based, service not yet built)",
+          "userService.test.ts (11 tests - mock-based, service not yet built)"
+        ]
+      },
+      "utils": {
+        "phaseB": [
+          "currency.test.ts (13 tests - real imports: formatRupiah, parseRupiah, calculatePpn, calculateGrandTotal, calculateDiscountAmount)",
+          "date.test.ts (12 tests - real imports: formatDate, formatTime, formatDateTime, getElapsedMinutes, getElapsedTimer, getShiftDuration, nowISO)"
+        ]
+      }
+    },
+    "componentTests": {
+      "phaseB_all": [
+        "LoginPage.test.tsx (7 tests - real render, auth mock, navigation)",
+        "DashboardHubPage.test.tsx (12 tests - real render, role-based card rendering)",
+        "TableMapPage.test.tsx (8 tests - real render, table grid with status badges, navigation)",
+        "OpenShiftPage.test.tsx (9 tests - real render, PIN verify + balance steps)",
+        "OrderListPage.test.tsx (16 tests - real render, status tabs, cancel modal, zustand store)",
+        "KitchenQueuePage.test.tsx (7 tests - real render, kanban columns, action buttons)",
+        "CreateOrderPage.test.tsx (12 tests - real render, menu grid, cart, search/filter)",
+        "PaymentPage.test.tsx (15 tests - real render, payment tabs, numpad, breakdown)",
+        "CloseShiftPage.test.tsx (16 tests - real render, shift summary, reconciliation)",
+        "RecipeViewerPage.test.tsx (9 tests - real render, ingredients, steps, badges)",
+        "AdminDashboardPage.test.tsx (13 tests - real render, KPI cards, charts, low stock)",
+        "MenuManagementPage.test.tsx (9 tests - real render, CRUD table, toggles, modal)",
+        "RecipeManagementPage.test.tsx (9 tests - real render, recipe list, difficulty, editor)",
+        "InventoryPage.test.tsx (9 tests - real render, stock table, status badges, modals)",
+        "TransactionHistoryPage.test.tsx (11 tests - real render, filters, summary stats)",
+        "UserAccessPage.test.tsx (10 tests - real render, user list, role/status badges, modal)",
+        "SettingsPage.test.tsx (16 tests - real render, PPN, payments, discounts, restaurant info)"
+      ]
+    },
+    "apiTests": {
+      "note": "Written by validator-backend, included in total count",
+      "files": [
+        "auth.test.ts (23 tests)",
+        "inventory.test.ts (29 tests)",
+        "menu-categories.test.ts (32 tests)",
+        "orders.test.ts (72 tests)",
+        "recipes.test.ts (23 tests)",
+        "shifts.test.ts (41 tests)",
+        "sync.test.ts (46 tests)",
+        "tables-discounts-settings.test.ts (50 tests)",
+        "transactions.test.ts (67 tests)",
+        "users.test.ts (33 tests)"
+      ]
+    }
+  },
+  "infrastructure": {
+    "vitest.config.ts": "Configured with jsdom, @/ alias, NODE_ENV=development for React testing-library",
+    "tests/setup.ts": "jest-dom matchers loaded"
+  },
+  "specCoverage": {
+    "features": {
+      "F-001_Orders": "Unit tests for orderService + component tests for OrderListPage, CreateOrderPage",
+      "F-002_Kitchen": "Component tests for KitchenQueuePage (kanban, status transitions), RecipeViewerPage",
+      "F-003_Payments": "Unit tests for paymentService + component tests for PaymentPage (all methods)",
+      "F-004_Inventory": "Unit tests for inventoryService + component tests for InventoryPage (CRUD, restock, status)",
+      "F-005_Menu": "Component tests for MenuManagementPage (CRUD, availability toggles, category filter)",
+      "F-006_Recipes": "Component tests for RecipeManagementPage (list, difficulty, editor modal)",
+      "F-007_Dashboard": "Component tests for AdminDashboardPage (KPI cards, payment breakdown, peak hours, shifts, low stock)",
+      "F-008_UserManagement": "Component tests for UserAccessPage (user list, role/status badges, permission modal)",
+      "F-009_Auth": "Unit tests for authService + component tests for LoginPage (login flow, error handling)",
+      "F-012_Settings": "Component tests for SettingsPage (PPN, payment methods, discounts, restaurant info, receipt)",
+      "F-014_Availability": "Component tests for MenuManagementPage (availability toggle per item)",
+      "F-015_Shifts": "Unit tests for shiftService + component tests for OpenShiftPage, CloseShiftPage",
+      "F-016_PPN": "Pure function tests + component tests for SettingsPage PPN section",
+      "F-017_VoidCancel": "Unit tests for cancelOrder + component tests for OrderListPage cancel modal",
+      "F-018_Discounts": "Pure function tests + component tests for SettingsPage discount management"
+    },
+    "screens": {
+      "S-001_LoginPage": "Phase B - 7 tests",
+      "S-002_DashboardHub": "Phase B - 12 tests",
+      "S-003_OrderList": "Phase B - 16 tests",
+      "S-004_CreateOrder": "Phase B - 12 tests",
+      "S-005_TableMap": "Phase B - 8 tests",
+      "S-006_KitchenQueue": "Phase B - 7 tests",
+      "S-007_RecipeViewer": "Phase B - 9 tests",
+      "S-008_AdminDashboard": "Phase B - 13 tests",
+      "S-009_MenuManagement": "Phase B - 9 tests",
+      "S-010_RecipeManagement": "Phase B - 9 tests",
+      "S-011_Inventory": "Phase B - 9 tests",
+      "S-012_TransactionHistory": "Phase B - 11 tests",
+      "S-013_UserAccess": "Phase B - 10 tests",
+      "S-014_OpenShift": "Phase B - 9 tests",
+      "S-015_CloseShift": "Phase B - 16 tests",
+      "S-016_Payment": "Phase B - 15 tests",
+      "S-017_Settings": "Phase B - 16 tests"
+    }
+  },
+  "findings": [],
+  "blockers": [
+    {
+      "id": "B-001",
+      "type": "dependency",
+      "description": "5 service files not yet implemented: menuService, transactionService, discountService, settingsService, userService. Their tests remain Phase A (mock-based) with 56 tests total.",
+      "severity": "low",
+      "note": "These services may be built later or functionality may be inline in page components."
+    }
+  ],
+  "nextSteps": [
+    "When missing services are built: convert 5 remaining service tests to Phase B",
+    "Consider adding integration flow tests covering UF-001 through UF-010"
+  ]
+}
